@@ -7,11 +7,29 @@ function esc(s) {
 
 var _satFormato = 'cards';
 var _satUltimoRelatorio = [];
+var _pesquisasCache = [];
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  await carregarPesquisasSelect();
   carregarFiltrosSatisfacao();
   carregarRelatorioSatisfacao();
 });
+
+function pesquisaAtualId() {
+  return document.getElementById('sat-filtro-pesquisa').value || '1';
+}
+
+async function carregarPesquisasSelect() {
+  const sel = document.getElementById('sat-filtro-pesquisa');
+  try {
+    _pesquisasCache = await apiFetch(BASE + '/api/admin/pesquisas');
+    const atual = sel.value;
+    sel.innerHTML = _pesquisasCache.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
+    if (atual && [...sel.options].some(o => o.value === atual)) sel.value = atual;
+  } catch (e) {
+    sel.innerHTML = '<option value="1">Pesquisa Padrão</option>';
+  }
+}
 
 async function carregarFiltrosSatisfacao() {
   try {
@@ -56,6 +74,7 @@ function montarQueryFiltros() {
   const cliente = document.getElementById('sat-filtro-cliente').value;
   const aluno = document.getElementById('sat-filtro-aluno').value;
   const params = new URLSearchParams();
+  params.set('pesquisa_id', pesquisaAtualId());
   if (curso) params.set('curso_id', curso);
   if (cliente) params.set('cliente_id', cliente);
   if (aluno) params.set('aluno_id', aluno);
@@ -174,6 +193,8 @@ function gerarEstrelasHtml(media) {
 
 // ============ CRUD de perguntas ============
 async function abrirModalPerguntasSatisfacao() {
+  const pesquisa = _pesquisasCache.find(p => String(p.id) === String(pesquisaAtualId()));
+  document.getElementById('perguntas-pesquisa-nome').textContent = pesquisa ? '— ' + pesquisa.nome : '';
   document.getElementById('modal-perguntas-satisfacao').classList.remove('hidden');
   await carregarListaPerguntasSatisfacao();
 }
@@ -182,14 +203,14 @@ async function carregarListaPerguntasSatisfacao() {
   const el = document.getElementById('lista-perguntas-satisfacao');
   el.innerHTML = 'Carregando...';
   try {
-    const perguntas = await apiFetch(BASE + '/api/admin/satisfacao/relatorio');
+    const perguntas = await apiFetch(BASE + '/api/admin/satisfacao/relatorio?pesquisa_id=' + pesquisaAtualId());
     if (!perguntas.length) {
       el.innerHTML = '<p class="text-slate-400 text-center py-4">Nenhuma pergunta cadastrada.</p>';
       return;
     }
     el.innerHTML = perguntas.map(p => `
       <div class="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2">
-        <input type="text" value="${esc(p.texto)}" id="pergunta-sat-${p.id}" class="flex-1 text-xs border-0 focus:ring-0 p-0 bg-transparent">
+        <input data-rich-text type="text" value="${esc(p.texto)}" id="pergunta-sat-${p.id}" class="flex-1 text-xs border-0 focus:ring-0 p-0 bg-transparent">
         <button onclick="salvarPerguntaSatisfacao(${p.id})" class="text-xs text-primary font-semibold hover:underline">Salvar</button>
         <button onclick="excluirPerguntaSatisfacao(${p.id})" class="text-xs text-red-500 font-semibold hover:underline">Excluir</button>
       </div>
@@ -208,8 +229,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const texto = input.value.trim();
       if (!texto) return;
       try {
-        await apiPost(BASE + '/api/admin/satisfacao/perguntas', { texto });
+        await apiPost(BASE + '/api/admin/satisfacao/perguntas', { texto, pesquisa_id: pesquisaAtualId() });
         input.value = '';
+        document.getElementById('satisfacao-pergunta-status').textContent = 'Pergunta salva. Adicione a próxima ou conclua o cadastro.';
         await carregarListaPerguntasSatisfacao();
         await carregarRelatorioSatisfacao();
       } catch (err) {
@@ -235,6 +257,86 @@ async function excluirPerguntaSatisfacao(id) {
   try {
     await apiDelete(BASE + '/api/admin/satisfacao/perguntas/' + id);
     await carregarListaPerguntasSatisfacao();
+    await carregarRelatorioSatisfacao();
+  } catch (e) {
+    alert('Erro ao excluir: ' + e.message);
+  }
+}
+
+// ============ CRUD de pesquisas ============
+async function abrirModalPesquisas() {
+  document.getElementById('modal-pesquisas').classList.remove('hidden');
+  await carregarListaPesquisas();
+}
+
+async function carregarListaPesquisas() {
+  const el = document.getElementById('lista-pesquisas');
+  el.innerHTML = 'Carregando...';
+  try {
+    _pesquisasCache = await apiFetch(BASE + '/api/admin/pesquisas');
+    const APLICAVEL_LABEL = { treinamento: 'Treinamento', exame_exgl: 'Exame EXGL' };
+    el.innerHTML = _pesquisasCache.map(p => `
+      <div class="flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-2">
+        <input type="text" value="${esc(p.nome)}" id="pesquisa-nome-${p.id}" class="flex-1 text-xs border-0 focus:ring-0 p-0 bg-transparent">
+        ${p.id === 1
+          ? `<span class="text-[10px] text-slate-400 whitespace-nowrap">${APLICAVEL_LABEL[p.aplicavel_a]}</span>`
+          : `<select id="pesquisa-aplicavel-${p.id}" class="text-[10px] border border-gray-200 rounded px-1 py-1 bg-white">
+              <option value="treinamento" ${p.aplicavel_a === 'treinamento' ? 'selected' : ''}>Treinamento</option>
+              <option value="avaliacao" ${p.aplicavel_a === 'avaliacao' ? 'selected' : ''}>Avaliação</option><option value="exame_exgl" ${p.aplicavel_a === 'exame_exgl' ? 'selected' : ''}>Exame EXGL</option>
+            </select>`
+        }
+        <span class="text-[10px] text-slate-400 whitespace-nowrap">${p.total_perguntas} pergunta(s)</span>
+        <button onclick="salvarPesquisa(${p.id})" class="text-xs text-primary font-semibold hover:underline">Salvar</button>
+        <button onclick="excluirPesquisa(${p.id})" class="text-xs text-red-500 font-semibold hover:underline">Excluir</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    el.innerHTML = `<p class="text-red-500 text-center py-4">Erro: ${e.message}</p>`;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('form-nova-pesquisa');
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('nova-pesquisa-nome');
+      const nome = input.value.trim();
+      if (!nome) return;
+      const aplicavel = document.getElementById('nova-pesquisa-aplicavel').value;
+      try {
+        await apiPost(BASE + '/api/admin/pesquisas', { nome, aplicavel_a: aplicavel });
+        input.value = '';
+        document.getElementById('satisfacao-pergunta-status').textContent = 'Pergunta salva. Adicione a próxima ou conclua o cadastro.';
+        await carregarListaPesquisas();
+        await carregarPesquisasSelect();
+      } catch (err) {
+        alert('Erro ao adicionar pesquisa: ' + err.message);
+      }
+    });
+  }
+});
+
+async function salvarPesquisa(id) {
+  const nome = document.getElementById('pesquisa-nome-' + id).value.trim();
+  if (!nome) return;
+  const aplicavelSel = document.getElementById('pesquisa-aplicavel-' + id);
+  const body = { nome };
+  if (aplicavelSel) body.aplicavel_a = aplicavelSel.value;
+  try {
+    await apiPut(BASE + '/api/admin/pesquisas/' + id, body);
+    await carregarPesquisasSelect();
+  } catch (e) {
+    alert('Erro ao salvar: ' + e.message);
+  }
+}
+
+async function excluirPesquisa(id) {
+  if (!confirm('Excluir esta pesquisa? Todas as perguntas e respostas dela também serão apagadas.')) return;
+  try {
+    await apiDelete(BASE + '/api/admin/pesquisas/' + id);
+    await carregarListaPesquisas();
+    await carregarPesquisasSelect();
     await carregarRelatorioSatisfacao();
   } catch (e) {
     alert('Erro ao excluir: ' + e.message);

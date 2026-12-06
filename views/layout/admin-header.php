@@ -48,8 +48,12 @@
       scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
     }
   </style>
-<link rel="stylesheet" href="<?= BASE_PATH ?>/assets/css/ui.css?v=1">
-<script defer src="<?= BASE_PATH ?>/assets/js/ui.js?v=1"></script>
+<link rel="stylesheet" href="<?= BASE_PATH ?>/assets/css/ui.css?v=3">
+<link rel="stylesheet" href="<?= BASE_PATH ?>/assets/vendor/quill/quill.snow.css">
+<script defer src="<?= BASE_PATH ?>/assets/vendor/dompurify/purify.min.js"></script>
+<script defer src="<?= BASE_PATH ?>/assets/vendor/quill/quill.js"></script>
+<script defer src="<?= BASE_PATH ?>/assets/js/ui.js?v=2"></script>
+<script defer src="<?= BASE_PATH ?>/assets/js/rich-text.js?v=2"></script>
 </head>
 <body class="font-sans bg-slate-100 min-h-screen">
 
@@ -90,6 +94,16 @@ $adminPath = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
       <a href="<?= BASE_PATH ?>/admin/cursos" class="sidebar-link <?= str_starts_with($adminPath, 'admin/cursos') ? 'active' : '' ?>">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
         Cursos
+      </a>
+
+      <a href="<?= BASE_PATH ?>/admin/exames" class="sidebar-link <?= $adminPath === 'admin/exames' ? 'active' : '' ?>">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
+        Avaliação/Exames
+      </a>
+
+      <a href="<?= BASE_PATH ?>/admin/combos" class="sidebar-link <?= $adminPath === 'admin/combos' ? 'active' : '' ?>">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        Combos
       </a>
 
       <a href="<?= BASE_PATH ?>/admin/alunos" class="sidebar-link <?= $adminPath === 'admin/alunos' ? 'active' : '' ?>">
@@ -139,14 +153,9 @@ $adminPath = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
         Desconto Progressivo
       </a>
 
-      <a href="<?= BASE_PATH ?>/admin/combos" class="sidebar-link <?= $adminPath === 'admin/combos' ? 'active' : '' ?>">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-        Combos
-      </a>
-
-      <a href="<?= BASE_PATH ?>/admin/exames" class="sidebar-link <?= $adminPath === 'admin/exames' ? 'active' : '' ?>">
-        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
-        Exames
+      <a href="<?= BASE_PATH ?>/admin/comprar-mais-prazo" class="sidebar-link <?= $adminPath === 'admin/comprar-mais-prazo' ? 'active' : '' ?>">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Comprar Mais Prazo
       </a>
 
       <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Certificados</p>
@@ -154,6 +163,11 @@ $adminPath = trim(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/');
       <a href="<?= BASE_PATH ?>/admin/certificados" class="sidebar-link <?= $adminPath === 'admin/certificados' ? 'active' : '' ?>">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
         Emissão Manual
+      </a>
+
+      <a href="<?= BASE_PATH ?>/admin/certificado-templates" class="sidebar-link <?= $adminPath === 'admin/certificado-templates' ? 'active' : '' ?>">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2a4 4 0 014-4h3m0 0l-3-3m3 3l-3 3M4 7l5-4m0 0l5 4m-5-4v13"/></svg>
+        Templates
       </a>
 
       <p class="px-3 pt-4 pb-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Pessoas</p>

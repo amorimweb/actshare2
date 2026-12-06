@@ -39,6 +39,7 @@ if ($method === 'GET') {
         $params[] = $aulaId;
     }
 
+    if (!empty($_GET['quiz_id'])) { $where[] = 'p.quiz_id = ?'; $params[] = (int)$_GET['quiz_id']; }
     if ($where) {
         $query .= " WHERE " . implode(" AND ", $where);
     }
@@ -64,6 +65,7 @@ if ($method === 'POST') {
     $imagemUrl     = trim($body['imagem_url'] ?? '') ?: null;
     $justificativa = trim($body['justificativa'] ?? '');
     $aulaId        = isset($body['aula_id']) && $body['aula_id'] !== '' ? (int)$body['aula_id'] : null;
+    $quizId = (int)($body['quiz_id'] ?? 0) ?: null;
     $opcoes        = $body['opcoes'] ?? [];
 
     if (empty($texto)) {
@@ -72,7 +74,7 @@ if ($method === 'POST') {
     if (empty($justificativa)) {
         jsonError('A justificativa pedagógica é obrigatória.', 400);
     }
-    if (empty($aulaId)) {
+    if (empty($aulaId) && !$quizId) {
         jsonError('A vinculação a uma aula/exame é obrigatória.', 400);
     }
     if (count($opcoes) < 2) {
@@ -85,6 +87,11 @@ if ($method === 'POST') {
     // curso_id/modulo_id sempre derivados da aula no servidor — nunca confia no
     // que o cliente mandar, pra esses campos nunca ficarem dessincronizados
     // (foi exatamente isso que quebrou o filtro do Banco de Questões antes).
+    if ($quizId) {
+        $st = $db->prepare('SELECT id FROM quizzes WHERE id = ?'); $st->execute([$quizId]);
+        if (!$st->fetch()) jsonError('Quiz não encontrado.', 400);
+        $aulaId = null; $cursoId = null; $moduloId = null;
+    } else {
     $stmtAula = $db->prepare('SELECT m.curso_id, a.modulo_id FROM aulas a JOIN modulos m ON m.id = a.modulo_id WHERE a.id = ?');
     $stmtAula->execute([$aulaId]);
     $aulaInfo = $stmtAula->fetch();
@@ -93,15 +100,16 @@ if ($method === 'POST') {
     }
     $cursoId  = (int)$aulaInfo['curso_id'];
     $moduloId = (int)$aulaInfo['modulo_id'];
+    }
 
     $db->beginTransaction();
     try {
         // Insere a pergunta
         $stmt = $db->prepare('
-            INSERT INTO perguntas (aula_id, curso_id, modulo_id, texto, imagem_url, justificativa)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO perguntas (aula_id, curso_id, modulo_id, texto, imagem_url, justificativa, quiz_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         ');
-        $stmt->execute([$aulaId, $cursoId, $moduloId, $texto, $imagemUrl, $justificativa]);
+        $stmt->execute([$aulaId, $cursoId, $moduloId, $texto, $imagemUrl, $justificativa, $quizId]);
         $perguntaId = $db->lastInsertId();
 
         // Insere as opções

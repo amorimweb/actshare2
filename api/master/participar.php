@@ -57,10 +57,10 @@ try {
 
         // Cria matrícula do sub-gestor
         $stmtMat = $db->prepare('
-            INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, com_prova)
-            VALUES (?, ?, ?, 1, NULL, ?)
+            INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, com_prova, combo_id, exames_selecionados)
+            VALUES (?, ?, ?, 1, NULL, ?, ?, ?)
         ');
-        $stmtMat->execute([$gestor['id'], $cursoId, $dataFimAcesso, (int)$contract['com_prova']]);
+        $stmtMat->execute([$gestor['id'], $cursoId, $contract['data_fim_acesso'] ?? $dataFimAcesso, (int)$contract['com_prova'], $contract['combo_id'] ?? null, $contract['exames_selecionados'] ?? null]);
 
         // Incrementa vagas_usadas no contrato do gestor
         $stmtInc = $db->prepare('UPDATE matriculas SET vagas_usadas = vagas_usadas + 1 WHERE id = ?');

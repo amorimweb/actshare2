@@ -17,26 +17,36 @@ if ($method === 'GET') {
     $matricula = $stmt->fetch();
     if (!$matricula) jsonError('Matrícula não encontrada.', 403);
 
+    // Pesquisa do Treinamento é sempre a Pesquisa Padrão (id=1) — pesquisas
+    // adicionais (ex.: uma pesquisa própria do Exame Exemplar Global) têm
+    // seu próprio fluxo de resposta, fora deste endpoint.
+    $curso = produtoCurso($db, (int)$matricula['curso_id']);
+    if (!empty($curso['modelo_produto']) && !produtoTreinamentoStatus($db, $curso, $matriculaId)['aulas_completas']) jsonError('Conclua o treinamento e os quizzes antes de responder à pesquisa.', 403);
+    $pesquisaId = produtoPesquisaId($db, $curso, 'treinamento');
+    if (!$pesquisaId) jsonOk(['respondida' => true, 'perguntas' => []]);
+
     // Verifica se já respondeu
     $stmt = $db->prepare('
         SELECT COUNT(*) AS total
         FROM pesquisa_respostas pr
         JOIN pesquisa_perguntas pp ON pr.pergunta_id = pp.id
-        WHERE pr.matricula_id = ?
+        WHERE pr.matricula_id = ? AND pp.pesquisa_id = ?
     ');
-    $stmt->execute([$matriculaId]);
+    $stmt->execute([$matriculaId, $pesquisaId]);
     $res = $stmt->fetch();
-    
+
     // Total de perguntas na pesquisa
-    $stmtPerg = $db->query('SELECT COUNT(*) AS total FROM pesquisa_perguntas');
+    $stmtPerg = $db->prepare('SELECT COUNT(*) AS total FROM pesquisa_perguntas WHERE pesquisa_id = ?');
+    $stmtPerg->execute([$pesquisaId]);
     $totalPerg = $stmtPerg->fetch()['total'];
 
-    if ($res && (int)$res['total'] >= (int)$totalPerg && (int)$totalPerg > 0) {
+    if ($res && (int)$res['total'] >= (int)$totalPerg && (int)$totalPerg >= 0) {
         jsonOk(['respondida' => true]);
     }
 
     // Carrega as perguntas para responder
-    $stmtPerguntas = $db->query('SELECT id, texto FROM pesquisa_perguntas ORDER BY id');
+    $stmtPerguntas = $db->prepare('SELECT id, texto FROM pesquisa_perguntas WHERE pesquisa_id = ? ORDER BY id');
+    $stmtPerguntas->execute([$pesquisaId]);
     $perguntas = $stmtPerguntas->fetchAll();
 
     jsonOk([
@@ -61,8 +71,13 @@ if ($method === 'POST') {
     $matricula = $stmt->fetch();
     if (!$matricula) jsonError('Matrícula não encontrada.', 403);
 
-    // Valida que todas as perguntas foram respondidas
-    $stmtPerguntas = $db->query('SELECT id FROM pesquisa_perguntas');
+    // Valida que todas as perguntas foram respondidas (sempre da Pesquisa
+    // Padrão/Treinamento — ver nota no GET acima).
+    $curso = produtoCurso($db, (int)$matricula['curso_id']);
+    if (!empty($curso['modelo_produto']) && !produtoTreinamentoStatus($db, $curso, $matriculaId)['aulas_completas']) jsonError('Conclua o treinamento e os quizzes antes de responder à pesquisa.', 403);
+    $pesquisaId = produtoPesquisaId($db, $curso, 'treinamento');
+    $stmtPerguntas = $db->prepare('SELECT id FROM pesquisa_perguntas WHERE pesquisa_id = ?');
+    $stmtPerguntas->execute([$pesquisaId ?? 0]);
     $perguntas = $stmtPerguntas->fetchAll();
 
     foreach ($perguntas as $p) {

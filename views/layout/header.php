@@ -23,8 +23,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= BASE_PATH ?>/assets/css/app.css?v=4">
-<link rel="stylesheet" href="<?= BASE_PATH ?>/assets/css/ui.css?v=1">
-<script defer src="<?= BASE_PATH ?>/assets/js/ui.js?v=1"></script>
+<link rel="stylesheet" href="<?= BASE_PATH ?>/assets/css/ui.css?v=3">
+<link rel="stylesheet" href="<?= BASE_PATH ?>/assets/vendor/quill/quill.snow.css">
+<script defer src="<?= BASE_PATH ?>/assets/vendor/dompurify/purify.min.js"></script>
+<script defer src="<?= BASE_PATH ?>/assets/vendor/quill/quill.js"></script>
+<script defer src="<?= BASE_PATH ?>/assets/js/ui.js?v=2"></script>
+<script defer src="<?= BASE_PATH ?>/assets/js/rich-text.js?v=2"></script>
 </head>
 <body class="font-sans bg-white text-gray-800">
 
@@ -141,8 +145,17 @@ if ($showCourseNav) try {
   <?php if ($showCourseNav): ?>
   <div class="border-t border-gray-100 bg-white">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="course-strip flex items-center justify-between gap-4 py-3 overflow-x-auto scrollbar-hide" style="scrollbar-width:none;-ms-overflow-style:none;">
-        
+      <div class="relative">
+        <!-- Seta esquerda (some quando não há o que rolar) -->
+        <button id="course-strip-prev" type="button" aria-label="Rolar categorias para a esquerda"
+                class="hidden absolute left-0 top-0 bottom-0 z-40 items-center pl-1 pr-4 bg-gradient-to-r from-white via-white to-transparent">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm text-gray-500 hover:text-primary hover:shadow transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </span>
+        </button>
+
+      <div id="course-strip" class="course-strip flex items-center justify-between gap-4 py-3 overflow-x-auto scrollbar-hide scroll-smooth px-7" style="scrollbar-width:none;-ms-overflow-style:none;">
+
         <!-- Menu Categorias -->
         <div class="flex items-center gap-2">
           <a href="<?= BASE_PATH ?>/cursos" class="course-pill shrink-0 rounded-md bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-blue-50 hover:text-primary transition-colors uppercase">
@@ -199,6 +212,15 @@ if ($showCourseNav) try {
         </div>
 
       </div>
+
+        <!-- Seta direita (some quando não há o que rolar) -->
+        <button id="course-strip-next" type="button" aria-label="Rolar categorias para a direita"
+                class="hidden absolute right-0 top-0 bottom-0 z-40 items-center pr-1 pl-4 bg-gradient-to-l from-white via-white to-transparent">
+          <span class="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm text-gray-500 hover:text-primary hover:shadow transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -215,9 +237,45 @@ if ($showCourseNav) try {
     const panel = groupEl.querySelector('.course-dropdown-panel');
     if (!trigger || !panel) return;
     const rect = trigger.getBoundingClientRect();
+    const margin = 8;
+    const panelWidth = panel.offsetWidth || 288;
+    // Evita que o painel estoure a borda direita da tela (ele é position:fixed,
+    // então não dá pra rolar até o conteúdo que passa da viewport).
+    const maxLeft = window.innerWidth - panelWidth - margin;
+    const left = Math.max(margin, Math.min(rect.left, maxLeft));
     panel.style.top = (rect.bottom + 8) + 'px';
-    panel.style.left = rect.left + 'px';
+    panel.style.left = left + 'px';
   }
+
+  (function() {
+    const strip = document.getElementById('course-strip');
+    const btnPrev = document.getElementById('course-strip-prev');
+    const btnNext = document.getElementById('course-strip-next');
+    if (!strip || !btnPrev || !btnNext) return;
+
+    function showBtn(btn, show) {
+      btn.classList.toggle('hidden', !show);
+      btn.classList.toggle('flex', show);
+    }
+
+    function updateArrows() {
+      const maxScroll = strip.scrollWidth - strip.clientWidth;
+      const canScroll = maxScroll > 4;
+      showBtn(btnPrev, canScroll && strip.scrollLeft > 4);
+      showBtn(btnNext, canScroll && strip.scrollLeft < maxScroll - 4);
+    }
+
+    btnPrev.addEventListener('click', () => {
+      strip.scrollBy({ left: -strip.clientWidth * 0.7, behavior: 'smooth' });
+    });
+    btnNext.addEventListener('click', () => {
+      strip.scrollBy({ left: strip.clientWidth * 0.7, behavior: 'smooth' });
+    });
+
+    strip.addEventListener('scroll', updateArrows);
+    window.addEventListener('resize', updateArrows);
+    updateArrows();
+  })();
 
   function handleHeaderSearch(e) {
     if (e.key === 'Enter') {

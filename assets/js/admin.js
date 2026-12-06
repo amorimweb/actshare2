@@ -130,7 +130,6 @@ function abrirModalNovoCurso() {
   document.getElementById('curso-instrutor').value = '';
   document.getElementById('curso-ativo').checked   = true;
   document.getElementById('curso-publico').checked = false;
-  document.getElementById('curso-disponivel-loja').checked = true;
   document.getElementById('curso-exibir-instrutor').checked = false;
   document.getElementById('modal-curso').classList.remove('hidden');
 }
@@ -163,7 +162,6 @@ document.addEventListener('DOMContentLoaded', () => {
         instrutor_id:        document.getElementById('curso-instrutor').value || null,
         ativo:               document.getElementById('curso-ativo').checked ? 1 : 0,
         publico:             document.getElementById('curso-publico').checked ? 1 : 0,
-        disponivel_loja:     document.getElementById('curso-disponivel-loja').checked ? 1 : 0,
         exibir_instrutor:    document.getElementById('curso-exibir-instrutor').checked ? 1 : 0,
       };
 
@@ -203,7 +201,6 @@ async function duplicarCursoAdmin(id) {
     novoBody.titulo = original.titulo + ' (cópia)';
     novoBody.codigo = null; // código precisa ser único; admin define um novo ao editar
     novoBody.publico = 0;   // cópia nasce oculta da loja até revisão do admin
-    novoBody.disponivel_loja = 0;
 
     const novoCurso = await apiPost(_B() + '/api/cursos', novoBody);
 
@@ -841,12 +838,12 @@ async function carregarExamePerguntas() {
       list.innerHTML = '<p class="text-gray-400 text-sm text-center py-4">Nenhuma pergunta cadastrada ainda.</p>';
       return;
     }
-    list.innerHTML = perguntas.map(p => `
+    list.innerHTML = perguntas.map((p, i) => `
       <div class="border border-gray-200 rounded-lg p-3">
         <div class="flex items-start justify-between gap-3">
           <div>
             ${p.assunto_nome ? `<span class="inline-block text-[10px] bg-gray-100 text-gray-500 rounded-full px-2 py-0.5 mb-1">${esc(p.assunto_nome)}</span>` : ''}
-            <p class="text-sm font-medium text-gray-800">${esc(p.texto)}</p>
+            <p class="text-sm font-medium text-gray-800"><span class="text-gray-400 font-bold">${i + 1}.</span> ${esc(p.texto)}</p>
           </div>
           <button onclick="editarExamePergunta(${p.id})" class="text-primary text-xs">Editar</button><button type="button" onclick="excluirExamePergunta(${p.id})" class="text-xs text-red-500 hover:underline shrink-0">Excluir</button>
         </div>
@@ -1190,7 +1187,6 @@ async function editarCursoInfo() {
   document.getElementById('ec-thumb').value             = _cursoAdminData.thumb_url || '';
   document.getElementById('ec-ativo').checked           = _cursoAdminData.ativo == 1;
   document.getElementById('ec-publico').checked         = _cursoAdminData.publico == 1;
-  document.getElementById('ec-disponivel-loja').checked = _cursoAdminData.disponivel_loja == 1;
   document.getElementById('ec-exibir-instrutor').checked = _cursoAdminData.exibir_instrutor == 1;
 
   document.getElementById('ec-video-explicativo').value = _cursoAdminData.video_url_explicativo || '';
@@ -1243,7 +1239,6 @@ document.addEventListener('DOMContentLoaded', () => {
         instrutor_id:        document.getElementById('ec-instrutor').value || null,
         ativo:               document.getElementById('ec-ativo').checked ? 1 : 0,
         publico:             document.getElementById('ec-publico').checked ? 1 : 0,
-        disponivel_loja:     document.getElementById('ec-disponivel-loja').checked ? 1 : 0,
         exibir_instrutor:    document.getElementById('ec-exibir-instrutor').checked ? 1 : 0,
 
         video_url_explicativo: document.getElementById('ec-video-explicativo').value || null,
@@ -1695,7 +1690,7 @@ async function getNpUsuarios() {
   return _npUsuariosCache;
 }
 
-async function abrirNovoPedidoAdmin() {
+async function abrirNovoPedidoAdmin(cursoIdPreSelecionado) {
   document.getElementById('np-cliente-busca').value = '';
   document.getElementById('np-cliente-id').value = '';
   document.getElementById('np-cliente-selecionado').classList.add('hidden');
@@ -1703,7 +1698,12 @@ async function abrirNovoPedidoAdmin() {
   document.getElementById('np-itens').innerHTML = '';
   document.getElementById('np-erro').classList.add('hidden');
   await getPedidoEdicaoProdutos();
-  adicionarItemNovoPedido();
+  const rowId = adicionarItemNovoPedido();
+  if (cursoIdPreSelecionado) {
+    const select = document.querySelector(`#${rowId} .np-item-produto`);
+    select.value = 'curso:' + cursoIdPreSelecionado;
+    atualizarLinhaNovoPedido(rowId);
+  }
   document.getElementById('modal-novo-pedido').classList.remove('hidden');
 }
 
@@ -1771,6 +1771,7 @@ function adicionarItemNovoPedido() {
     </td>
   `;
   document.getElementById('np-itens').appendChild(tr);
+  return rowId;
 }
 
 function atualizarLinhaNovoPedido(rowId) {

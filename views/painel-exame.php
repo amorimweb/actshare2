@@ -48,12 +48,27 @@
     </div>
   </div>
 
+  <!-- Pesquisa de satisfação do Exame (respondida ANTES do resultado aparecer) -->
+  <div id="exame-pesquisa" class="hidden bg-white border border-gray-200 rounded-2xl p-8">
+    <h2 class="text-lg font-bold text-gray-800 mb-1">Antes de ver seu resultado...</h2>
+    <p class="text-sm text-gray-500 mb-6">Responda rapidamente esta pesquisa de satisfação sobre o exame.</p>
+    <div id="exame-pesquisa-perguntas" class="space-y-5"></div>
+    <button onclick="enviarPesquisaExame()" class="w-full bg-secondary text-white font-bold py-3 rounded-xl hover:bg-green-600 transition-colors mt-6">
+      Enviar e ver resultado
+    </button>
+    <p id="exame-pesquisa-erro" class="hidden text-xs text-red-600 mt-2"></p>
+  </div>
+
   <!-- Resultado -->
   <div id="exame-resultado" class="hidden bg-white border border-gray-200 rounded-2xl p-10 text-center">
     <div id="resultado-icone" class="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center"></div>
     <h2 id="resultado-titulo" class="text-xl font-bold mb-2"></h2>
     <p id="resultado-detalhe" class="text-sm text-gray-500 mb-1"></p>
     <p id="resultado-retake" class="text-xs text-amber-600 mt-2"></p>
+    <a id="resultado-certificado-link" href="#" target="_blank" class="hidden inline-block mt-4 bg-primary text-white font-semibold px-6 py-2.5 rounded-xl text-sm hover:bg-blue-900 transition-colors">
+      Ver Certificado
+    </a>
+    <br>
     <a href="<?= BASE_PATH ?>/painel" class="inline-block mt-6 text-primary font-semibold hover:underline">← Voltar ao Painel</a>
   </div>
 
@@ -61,12 +76,15 @@
 
 <script>
   const cursoId = <?= (int)($_GET['id'] ?? 0) ?>;
-  const EXAME_TIPO_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame QM', AU: 'Exame AU', TL: 'Exame TL' };
+  const EXAME_TIPO_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame QM', AU: 'Exame AU', EM: 'Exame EM', TL: 'Exame TL' };
   let tentativaAtual = null;
   let perguntasAtuais = [];
   let respostasAtuais = {};
   let timerInterval = null;
   let fimPrazo = null;
+  let exameCursoAtualId = null;
+  let resultadoPendente = null;
+  let respostasPesquisaExame = {};
 
   document.addEventListener('DOMContentLoaded', async () => {
     const user = authGetUser();
@@ -116,10 +134,17 @@
   }
 
   async function iniciarExame(exameCursoId) {
+    exameCursoAtualId = exameCursoId;
     document.getElementById('exame-escolha').classList.add('hidden');
     document.getElementById('exame-loading').classList.remove('hidden');
     try {
       const data = await apiFetch(BASE + '/api/aluno/exame/' + exameCursoId);
+      if (data.resultado_final) {
+        document.getElementById('exame-loading').classList.add('hidden');
+        resultadoPendente = data.resultado_final; tentativaAtual = resultadoPendente.tentativa_id;
+        if (resultadoPendente.pesquisa_pendente) await abrirPesquisaExame(); else exibirResultadoExame(resultadoPendente);
+        return;
+      }
       tentativaAtual = data.tentativa_id;
       perguntasAtuais = data.perguntas;
       respostasAtuais = {};
@@ -190,8 +215,9 @@
     const faltam = totalPerguntas - respondidas;
 
     document.getElementById('confirmar-exame-texto').textContent = faltam > 0
-      ? `Você ainda tem ${faltam} pergunta(s) sem resposta. Elas serão consideradas erradas. Deseja finalizar mesmo assim?`
+      ? `Ainda faltam ${faltam} pergunta(s). Responda todas antes de finalizar.`
       : 'Tem certeza que deseja finalizar? Essa ação não pode ser desfeita.';
+    if (faltam > 0) return;
     document.getElementById('modal-confirmar-exame').classList.remove('hidden');
   }
 
@@ -201,26 +227,105 @@
 
     try {
       const resultado = await apiPost(BASE + '/api/aluno/exame/' + tentativaAtual + '/finalizar', { respostas: respostasAtuais });
+      resultadoPendente = resultado;
       document.getElementById('exame-prova').classList.add('hidden');
-      document.getElementById('exame-resultado').classList.remove('hidden');
 
-      const aprovado = resultado.resultado === 'aprovado';
-      document.getElementById('resultado-icone').className = `w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${aprovado ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`;
-      document.getElementById('resultado-icone').innerHTML = aprovado
-        ? '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
-        : '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>';
-
-      document.getElementById('resultado-titulo').textContent = aprovado ? 'Aprovado!' : 'Reprovado';
-      document.getElementById('resultado-titulo').className = `text-xl font-bold mb-2 ${aprovado ? 'text-green-700' : 'text-red-700'}`;
-      document.getElementById('resultado-detalhe').textContent =
-        `Do total de ${resultado.total_questoes} questões, você acertou ${resultado.acertos}, errou ${resultado.erros}, não respondeu ${resultado.nao_respondidas} (${resultado.percentual}% de acerto).`;
-
-      if (!aprovado && resultado.prazo_retake_ate) {
-        const data = new Date(resultado.prazo_retake_ate.replace(' ', 'T'));
-        document.getElementById('resultado-retake').textContent = `Você pode refazer este exame até ${data.toLocaleDateString('pt-BR')}.`;
+      if (resultado.pesquisa_pendente) {
+        await abrirPesquisaExame();
+      } else {
+        exibirResultadoExame(resultado);
       }
     } catch (e) {
       alert(e.message || 'Erro ao finalizar exame.');
+    }
+  }
+
+  async function abrirPesquisaExame() {
+    try {
+      const status = await apiFetch(BASE + '/api/aluno/exame-pesquisa?tentativa_id=' + tentativaAtual);
+      if (status.respondida || !status.aplicavel) {
+        resultadoPendente = await apiFetch(BASE + '/api/aluno/exame/' + tentativaAtual + '/resultado');
+        exibirResultadoExame(resultadoPendente);
+        return;
+      }
+      respostasPesquisaExame = {};
+      const container = document.getElementById('exame-pesquisa-perguntas');
+      container.innerHTML = status.perguntas.map(p => `
+        <div>
+          <p class="text-sm font-medium text-gray-700 mb-2">${esc(p.texto)}</p>
+          <div class="flex gap-2">
+            ${[1,2,3,4,5].map(n => `
+              <button type="button" onclick="marcarNotaPesquisaExame(${p.id}, ${n}, this)" class="nota-pesquisa-exame-${p.id} w-10 h-10 rounded-full border border-gray-300 text-sm font-bold text-gray-600 hover:border-primary">${n}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('exame-pesquisa').classList.remove('hidden');
+    } catch (e) {
+      // Se a checagem da pesquisa falhar por qualquer motivo, não trava o
+      // aluno sem ver o resultado — segue direto pra exibição.
+      document.getElementById('exame-pesquisa').classList.remove('hidden');
+      document.getElementById('exame-pesquisa-erro').textContent = 'Não foi possível carregar a pesquisa. Recarregue a página para tentar novamente.';
+      document.getElementById('exame-pesquisa-erro').classList.remove('hidden');
+    }
+  }
+
+  function marcarNotaPesquisaExame(perguntaId, nota, btn) {
+    respostasPesquisaExame[perguntaId] = nota;
+    document.querySelectorAll('.nota-pesquisa-exame-' + perguntaId).forEach(b => {
+      b.classList.remove('bg-primary', 'text-white', 'border-primary');
+    });
+    btn.classList.add('bg-primary', 'text-white', 'border-primary');
+  }
+
+  async function enviarPesquisaExame() {
+    const err = document.getElementById('exame-pesquisa-erro');
+    err.classList.add('hidden');
+    try {
+      await apiPost(BASE + '/api/aluno/exame-pesquisa', {
+        tentativa_id: tentativaAtual,
+        respostas: respostasPesquisaExame,
+      });
+      document.getElementById('exame-pesquisa').classList.add('hidden');
+      resultadoPendente = await apiFetch(BASE + '/api/aluno/exame/' + tentativaAtual + '/resultado');
+      exibirResultadoExame(resultadoPendente);
+    } catch (e) {
+      err.textContent = e.message || 'Responda todas as perguntas antes de continuar.';
+      err.classList.remove('hidden');
+    }
+  }
+
+  function exibirResultadoExame(resultado) {
+    if (resultado.pesquisa_pendente) { abrirPesquisaExame(); return; }
+    document.getElementById('exame-resultado').classList.remove('hidden');
+
+    const aprovado = resultado.resultado === 'aprovado';
+    document.getElementById('resultado-icone').className = `w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center ${aprovado ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`;
+    document.getElementById('resultado-icone').innerHTML = aprovado
+      ? '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
+      : '<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>';
+
+    document.getElementById('resultado-titulo').textContent = aprovado ? 'Aprovado!' : 'Reprovado';
+    document.getElementById('resultado-titulo').className = `text-xl font-bold mb-2 ${aprovado ? 'text-green-700' : 'text-red-700'}`;
+    document.getElementById('resultado-detalhe').textContent =
+      `Do total de ${resultado.total_questoes} questões, você acertou ${resultado.acertos}, errou ${resultado.erros}, não respondeu ${resultado.nao_respondidas} (${resultado.percentual}% de acerto).`;
+
+    const retakeEl = document.getElementById('resultado-retake');
+    retakeEl.textContent = '';
+    if (!aprovado && resultado.exame_tipo === 'AVALIACAO') retakeEl.textContent = resultado.certificado_tipo === 'participacao' ? 'Seu certificado de participação está disponível.' : 'Você não tem direito ao certificado.';
+    if (!aprovado && resultado.exame_tipo !== 'AVALIACAO') {
+      if (resultado.prazo_retake_ate) {
+        const data = new Date(resultado.prazo_retake_ate.replace(' ', 'T'));
+        retakeEl.textContent = `Você pode refazer este exame gratuitamente até ${data.toLocaleDateString('pt-BR')}.`;
+      } else {
+        retakeEl.textContent = 'Você já utilizou sua tentativa gratuita de refazer este exame. Para tentar novamente, é necessário adquirir o produto novamente.';
+      }
+    }
+
+    const certLink = document.getElementById('resultado-certificado-link');
+    if (resultado.codigo_certificado) {
+      certLink.href = resultado.modelo ? BASE + '/certificado-produto?curso=' + cursoId + '&parte=' + (resultado.exame_tipo === 'AVALIACAO' ? 'avaliacao' : 'exame') : BASE + '/validar-certificado?codigo=' + encodeURIComponent(resultado.codigo_certificado);
+      certLink.classList.remove('hidden');
     }
   }
 

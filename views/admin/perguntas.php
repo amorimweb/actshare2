@@ -18,7 +18,7 @@
 
 <!-- Filtros -->
 <div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  <div id="vinculo-aula-pergunta" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
     <div>
       <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Filtrar por Curso</label>
       <select id="filtro-curso" onchange="carregarFiltroModulos(); carregarPerguntasAdmin();" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-primary/20">
@@ -45,6 +45,7 @@
   <table class="w-full text-left border-collapse text-sm">
     <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
       <tr>
+        <th class="px-6 py-4 w-12">#</th>
         <th class="px-6 py-4">Pergunta</th>
         <th class="px-6 py-4">Treinamento / Módulo / Aula</th>
         <th class="px-6 py-4">Qtd Alternativas</th>
@@ -53,7 +54,7 @@
     </thead>
     <tbody id="perguntas-tbody" class="divide-y divide-slate-100">
       <tr>
-        <td colspan="4" class="text-center py-12 text-slate-400">Carregando perguntas...</td>
+        <td colspan="5" class="text-center py-12 text-slate-400">Carregando perguntas...</td>
       </tr>
     </tbody>
   </table>
@@ -69,9 +70,17 @@
       </button>
     </div>
 
+    <p class="text-sm text-slate-500 mb-4">Escolha o vínculo e adicione as perguntas uma por vez. Cada pergunta é salva sem fechar esta janela.</p>
+    <p id="pergunta-status" role="status" class="text-sm text-emerald-700 mb-3"></p>
     <form id="form-pergunta" class="space-y-5">
       <input type="hidden" id="pergunta-id">
       
+      <div class="space-y-2 border rounded-lg p-3">
+        <label class="block text-sm font-semibold">Quiz da biblioteca<select id="cad-quiz" class="w-full border rounded-lg p-2" onchange="selecionarQuizBiblioteca()"><option value="">Vincular diretamente a uma aula (cadastro anterior)</option></select></label>
+        <p class="text-xs text-gray-500">Um quiz da biblioteca é criado separadamente. Depois escolha esse quiz na aula do curso.</p>
+        <div class="flex gap-2"><input id="novo-quiz-nome" type="text" placeholder="Nome do novo quiz" class="border rounded p-2 flex-1"><button type="button" onclick="criarQuizBiblioteca()" class="text-primary">Criar quiz</button></div>
+        <label class="text-xs text-gray-500">Descrição interna do novo quiz<textarea id="novo-quiz-descricao" class="w-full border rounded p-2" rows="2"></textarea></label>
+      </div>
       <!-- Hierarquia de vinculação -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
@@ -97,7 +106,7 @@
       <!-- Enunciado da pergunta -->
       <div>
         <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Enunciado da Questão *</label>
-        <textarea id="pergunta-texto" required rows="3" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" placeholder="Digite a pergunta..."></textarea>
+        <textarea data-rich-text id="pergunta-texto" required rows="3" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" placeholder="Digite a pergunta..."></textarea>
       </div>
 
       <!-- Imagem de apoio -->
@@ -109,7 +118,7 @@
       <!-- Justificativa -->
       <div>
         <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Justificativa Pedagógica *</label>
-        <textarea id="pergunta-justificativa" required rows="2" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" placeholder="Explicação sobre a alternativa correta (exibida ao aluno no quizz, após finalizar)"></textarea>
+        <textarea data-rich-text id="pergunta-justificativa" required rows="2" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20" placeholder="Explicação sobre a alternativa correta (exibida ao aluno no quizz, após finalizar)"></textarea>
       </div>
 
       <!-- Alternativas -->
@@ -130,13 +139,15 @@
       <!-- Botões -->
       <div class="flex gap-3 pt-3 border-t border-slate-100">
         <button type="submit" id="btn-salvar-pergunta" class="flex-1 bg-primary text-white text-xs font-bold uppercase tracking-wider py-3 rounded-lg hover:bg-slate-800 transition-colors shadow-sm">
-          Salvar Pergunta
+          Salvar pergunta e adicionar outra
         </button>
         <button type="button" onclick="fecharModalPergunta()" class="px-5 py-3 border border-slate-200 text-slate-500 text-xs font-bold uppercase tracking-wider rounded-lg hover:bg-slate-50 transition-colors">
-          Cancelar
+          Concluir e fechar
         </button>
       </div>
     </form>
+    <h3 class="font-semibold mt-5">Perguntas deste quiz / avaliação</h3>
+    <div id="perguntas-modal-lista" class="space-y-2 mt-2"></div>
   </div>
 </div>
 
@@ -339,12 +350,13 @@
     try {
       _perguntasList = await apiFetch(url);
       if (!_perguntasList.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-12 text-slate-400">Nenhuma pergunta localizada para os filtros selecionados.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-12 text-slate-400">Nenhuma pergunta localizada para os filtros selecionados.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = _perguntasList.map(p => `
+      tbody.innerHTML = _perguntasList.map((p, i) => `
         <tr class="hover:bg-slate-50/50 transition-colors">
+          <td class="px-6 py-4 text-xs font-bold text-slate-400">${i + 1}</td>
           <td class="px-6 py-4">
             <p class="font-semibold text-slate-800 text-xs sm:text-sm leading-relaxed">${esc(p.texto)}</p>
             ${p.justificativa ? `<p class="text-[11px] text-slate-400 mt-1 italic max-w-lg truncate">Explicação: ${esc(p.justificativa)}</p>` : ''}
@@ -366,7 +378,7 @@
         </tr>
       `).join('');
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="4" class="text-center py-12 text-red-500">Falha ao buscar perguntas: ${e.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-12 text-red-500">Falha ao buscar perguntas: ${e.message}</td></tr>`;
     }
   }
 
@@ -388,7 +400,7 @@
     div.className = "flex items-center gap-3 bg-slate-50 border border-slate-100 rounded-lg p-2.5 animate-fadeIn";
     div.innerHTML = `
       <input type="checkbox" ${correta ? 'checked' : ''} class="w-4 h-4 accent-secondary flex-shrink-0 rounded" title="Marcar como correta">
-      <input type="text" value="${esc(texto)}" required class="flex-1 bg-white border border-slate-200 rounded-md px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Alternativa de resposta...">
+      <input data-rich-text type="text" value="${esc(texto)}" required class="flex-1 bg-white border border-slate-200 rounded-md px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary" placeholder="Alternativa de resposta...">
       <button type="button" onclick="this.parentElement.remove(); atualizarBotaoAddAlternativa();" class="text-slate-400 hover:text-red-500 transition-colors flex-shrink-0">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
       </button>
@@ -398,6 +410,9 @@
   }
 
   function abrirModalNovaPergunta() {
+    carregarQuizzesBiblioteca();
+    document.getElementById('pergunta-status').textContent = '';
+    document.getElementById('perguntas-modal-lista').textContent = 'Selecione o vínculo para ver suas perguntas.';
     document.getElementById('pergunta-modal-titulo').textContent = 'Nova Pergunta';
     document.getElementById('pergunta-id').value = '';
     document.getElementById('pergunta-texto').value = '';
@@ -423,7 +438,20 @@
     }, 50);
   }
 
+  async function carregarPerguntasModal() {
+    const quiz = document.getElementById('cad-quiz').value;
+    const aula = document.getElementById('cad-aula').value;
+    const list = document.getElementById('perguntas-modal-lista');
+    if (!aula && !quiz) { list.textContent = 'Selecione a aula de quiz ou avaliação para ver suas perguntas.'; return; }
+    const rows = await apiFetch(BASE + '/api/admin/perguntas?' + (quiz ? 'quiz_id=' + quiz : 'aula_id=' + encodeURIComponent(aula)));
+    rows.forEach(p => { if (!_perguntasList.some(x => x.id == p.id)) _perguntasList.push(p); });
+    list.innerHTML = rows.map((p, i) => `<div class="border rounded-lg p-3"><span class="text-xs font-semibold">Pergunta ${i + 1}</span><div>${esc(p.texto)}</div><button type="button" onclick="editarPerguntaAdmin(${p.id})" class="text-xs text-secondary mr-3">Editar</button><button type="button" onclick="excluirPerguntaAdmin(${p.id}).then(carregarPerguntasModal)" class="text-xs text-red-600">Excluir</button></div>`).join('') || 'Nenhuma pergunta cadastrada neste vínculo.';
+  }
+  document.getElementById('cad-aula').addEventListener('change', carregarPerguntasModal);
   function fecharModalPergunta() {
+    if (['pergunta-texto', 'pergunta-justificativa', 'pergunta-imagem'].some(key => document.getElementById(key).value.trim()) || [...document.querySelectorAll('#alternativas-container input[type="text"]')].some(field => field.value.trim())) {
+      if (!confirm('Há uma pergunta em edição. Fechar sem salvar essas alterações? As perguntas já salvas serão mantidas.')) return;
+    }
     const modal = document.getElementById('modal-pergunta');
     const box = modal.querySelector('.bg-white');
     box.classList.add('scale-95', 'opacity-0');
@@ -444,6 +472,7 @@
 
     // Usa o curso resolvido pelo backend (via aula_id), não a coluna
     // perguntas.curso_id isolada, que pode estar desatualizada/nula.
+    await carregarQuizzesBiblioteca(p.quiz_id);
     document.getElementById('cad-curso').value = p.resolved_curso_id || p.curso_id || '';
     await carregarCadModulos(p.resolved_modulo_id || p.modulo_id);
     await carregarCadAulas(p.aula_id);
@@ -476,6 +505,29 @@
     }
   }
 
+  async function carregarQuizzesBiblioteca(id = '') {
+    const select = document.getElementById('cad-quiz');
+    const rows = await apiFetch(BASE + '/api/admin/quizzes');
+    select.replaceChildren(new Option('Vincular diretamente a uma aula (cadastro anterior)', ''));
+    rows.forEach(q => select.add(new Option(q.nome, q.id))); select.value = id || '';
+    selecionarQuizBiblioteca();
+  }
+  function selecionarQuizBiblioteca() {
+    const selecionado = !!document.getElementById('cad-quiz').value;
+    document.getElementById('vinculo-aula-pergunta').hidden = selecionado;
+    ['cad-curso','cad-modulo','cad-aula'].forEach(id => document.getElementById(id).required = !selecionado);
+    carregarPerguntasModal();
+  }
+  async function criarQuizBiblioteca() {
+    const nome = document.getElementById('novo-quiz-nome').value.trim();
+    if (!nome) { document.getElementById('pergunta-status').textContent = 'Informe um nome para o quiz.'; return; }
+    try {
+      const q = await apiPost(BASE + '/api/admin/quizzes', {nome, descricao_interna:document.getElementById('novo-quiz-descricao').value});
+      await carregarQuizzesBiblioteca(q.id);
+      document.getElementById('novo-quiz-nome').value = ''; document.getElementById('novo-quiz-descricao').value = '';
+      document.getElementById('pergunta-status').textContent = 'Quiz criado. Adicione suas perguntas abaixo.';
+    } catch (e) { document.getElementById('pergunta-status').textContent = e.message; }
+  }
   // Importação em massa via CSV colado
   function abrirModalImportarCsv() {
     const selCurso = document.getElementById('csv-curso');
@@ -613,7 +665,7 @@
       err.textContent = 'Insira pelo menos duas alternativas de resposta.';
       err.classList.remove('hidden');
       btn.disabled = false;
-      btn.textContent = 'Salvar Pergunta';
+      btn.textContent = 'Salvar pergunta e adicionar outra';
       return;
     }
 
@@ -621,7 +673,7 @@
       err.textContent = 'No máximo 5 alternativas por pergunta.';
       err.classList.remove('hidden');
       btn.disabled = false;
-      btn.textContent = 'Salvar Pergunta';
+      btn.textContent = 'Salvar pergunta e adicionar outra';
       return;
     }
 
@@ -629,7 +681,7 @@
       err.textContent = 'Marque pelo menos uma alternativa como correta.';
       err.classList.remove('hidden');
       btn.disabled = false;
-      btn.textContent = 'Salvar Pergunta';
+      btn.textContent = 'Salvar pergunta e adicionar outra';
       return;
     }
 
@@ -637,11 +689,12 @@
       err.textContent = 'A justificativa pedagógica é obrigatória.';
       err.classList.remove('hidden');
       btn.disabled = false;
-      btn.textContent = 'Salvar Pergunta';
+      btn.textContent = 'Salvar pergunta e adicionar outra';
       return;
     }
 
     const payload = {
+      quiz_id: document.getElementById('cad-quiz').value || null,
       texto:         document.getElementById('pergunta-texto').value.trim(),
       imagem_url:    document.getElementById('pergunta-imagem').value.trim() || null,
       justificativa: document.getElementById('pergunta-justificativa').value.trim(),
@@ -659,15 +712,26 @@
       } else {
         await apiPost(BASE + '/api/admin/perguntas', payload);
       }
-      fecharModalPergunta();
-      carregarPerguntasAdmin();
+      document.getElementById('pergunta-id').value = '';
+      document.getElementById('pergunta-modal-titulo').textContent = 'Nova Pergunta';
+      ['pergunta-texto', 'pergunta-imagem', 'pergunta-justificativa'].forEach(key => document.getElementById(key).value = '');
+      document.getElementById('alternativas-container').innerHTML = '';
+      adicionarAlternativaCampo('', false); adicionarAlternativaCampo('', false); adicionarAlternativaCampo('', false);
+      document.getElementById('pergunta-status').textContent = id ? 'Alterações salvas. Você pode adicionar outra pergunta.' : 'Pergunta salva. Adicione a próxima ou clique em Concluir e fechar.';
+      await carregarPerguntasAdmin();
+      await carregarPerguntasModal();
+      window.ActShareRich?.focus(document.getElementById('pergunta-texto'));
     } catch (ex) {
       err.textContent = ex.message;
       err.classList.remove('hidden');
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Salvar Pergunta';
+      btn.textContent = 'Salvar pergunta e adicionar outra';
     }
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (new URLSearchParams(location.search).get('novo') === '1') abrirModalNovaPergunta();
   });
 </script>
 

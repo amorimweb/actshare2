@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($isParticipante) {
             // Busca todos os contratos B2B ativos do gestor com vagas disponíveis
             $stmt = $db->prepare('
-                SELECT m.id, m.curso_id, m.vagas_totais, m.vagas_usadas, m.com_prova 
+                SELECT m.id, m.curso_id, m.vagas_totais, m.vagas_usadas, m.com_prova, m.data_fim_acesso, m.combo_id, m.exames_selecionados
                 FROM matriculas m
                 WHERE m.aluno_id = ? AND m.vagas_totais > 0 AND m.vagas_usadas < m.vagas_totais
             ');
@@ -72,10 +72,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Cria matrícula do novo participante
                 $stmtMat = $db->prepare('
-                    INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, com_prova)
-                    VALUES (?, ?, ?, 1, NULL, ?)
+                    INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, com_prova, combo_id, exames_selecionados)
+                    VALUES (?, ?, ?, 1, NULL, ?, ?, ?)
                 ');
-                $stmtMat->execute([$novoId, $contract['curso_id'], $dataFimAcesso, (int)$contract['com_prova']]);
+                $stmtMat->execute([$novoId, $contract['curso_id'], $contract['data_fim_acesso'] ?? $dataFimAcesso, (int)$contract['com_prova'], $contract['combo_id'] ?? null, $contract['exames_selecionados'] ?? null]);
 
                 // Incrementa vagas_usadas no contrato do gestor
                 $stmtInc = $db->prepare('UPDATE matriculas SET vagas_usadas = vagas_usadas + 1 WHERE id = ?');

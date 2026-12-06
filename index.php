@@ -18,6 +18,7 @@ $routes = [
     'nova-senha'                    => 'nova-senha',
     'cursos'                        => 'cursos',
     'certificado'                   => 'certificado',
+    'certificado-produto'           => 'certificado-produto',
     'treinamentos/abertos'          => 'treinamentos/abertos',
     'treinamentos/gravados'         => 'treinamentos/gravados',
     'treinamentos/lgpd'             => 'treinamentos/lgpd',
@@ -39,17 +40,20 @@ $routes = [
     'explicacao-exames'             => 'explicacao-exames',
     'admin/exames'                  => 'admin/exames',
     'admin/desconto-progressivo'    => 'admin/desconto-progressivo',
+    'admin/comprar-mais-prazo'      => 'admin/comprar-mais-prazo',
     'admin/email-templates'         => 'admin/email-templates',
     'admin/perguntas'               => 'admin/perguntas',
     'admin/cupons'                  => 'admin/cupons',
     'admin/combos'                  => 'admin/combos',
     'admin/certificados'            => 'admin/certificados',
+    'admin/certificado-templates'   => 'admin/certificado-templates',
     'admin/satisfacao'              => 'admin/satisfacao',
     'validar-certificado'           => 'validar-certificado',
 ];
 
 // Rotas dinâmicas com parâmetro
 $dynamicRoutes = [
+    '#^painel/produto/(\d+)$#' => ['view' => 'painel-produto', 'param' => 'id'],
     '#^cursos/(\d+)$#'       => ['view' => 'curso-detalhe',   'param' => 'id'],
     '#^combos/(\d+)$#'       => ['view' => 'combo-detalhe',   'param' => 'id'],
     '#^painel/curso/(\d+)$#' => ['view' => 'painel-curso',    'param' => 'id'],

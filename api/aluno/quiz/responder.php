@@ -18,6 +18,8 @@ if (!$aulaId || !$matriculaId) {
 }
 
 $db = getDB();
+$produto = produtoVerificarAula($db, $matriculaId, $aulaId, (int)$user['id']);
+$quizzModelo = !empty($produto['modelo_produto']);
 
 // 1. Verifica matrícula do usuário
 $stmt = $db->prepare('SELECT id FROM matriculas WHERE id = ? AND aluno_id = ? LIMIT 1');
@@ -144,6 +146,7 @@ foreach ($perguntasSorteadas as $p) {
     ];
 }
 
+if ($quizzModelo && !$eProva && $naoRespondidas > 0) jsonError('Responda todas as perguntas antes de finalizar o quiz.', 400);
 $nota = $total > 0 ? (int)round(($acertos / $total) * 100) : 0;
 
 // Nota de corte configurada pelo admin na aula: por qtd. de questões certas
@@ -192,8 +195,8 @@ if ($eProva === 1) {
     $stmtLog->execute([$matriculaId, $aulaId, $total, $acertos, $erros, $naoRespondidas, $nota, $resultado, $respostasJson]);
 }
 
-// 5. Se aprovado, marca aula como concluída no progresso
-if ($aprovado) {
+// O quiz de fixação libera a aula após a correção, independentemente da nota.
+if ($aprovado || ($quizzModelo && !$eProva)) {
     $stmt = $db->prepare('
         INSERT INTO progresso_aula (matricula_id, aula_id, concluida, data_conclusao)
         VALUES (?, ?, 1, NOW())
@@ -203,8 +206,10 @@ if ($aprovado) {
 
     recalcularConclusaoMatricula($db, $matriculaId);
 }
+$db->prepare('UPDATE quiz_resposta SET respostas_json = ? WHERE matricula_id = ? AND aula_id = ?')->execute([json_encode($detalhesCorrecao), $matriculaId, $aulaId]);
 
 jsonOk([
+    'quizz_concluido' => $quizzModelo && !$eProva,
     'nota'                 => $nota,
     'aprovado'             => $aprovado,
     'acertos'              => $acertos,

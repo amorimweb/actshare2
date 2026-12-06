@@ -10,6 +10,7 @@ if ($method === 'PUT') {
     requireAdmin();
     $body   = json_decode(file_get_contents('php://input'), true) ?? [];
     $map    = [
+        'quiz_id' => 'quiz_id',
         'titulo'               => 'titulo', 
         'ordem'                => 'ordem', 
         'url'                  => 'video_url', 

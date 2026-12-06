@@ -52,8 +52,8 @@ function renderCardCurso(curso) {
   exames.forEach(ex => { examesMap[ex.tipo] = parseFloat(ex.preco); });
   const cardId = 'card-curso-' + curso.id;
 
-  const EXAME_LABEL_CARD = { AVALIACAO: 'Avaliação', QM: 'QM', AU: 'AU', TL: 'TL' };
-  const botoesExame = ['AVALIACAO', 'QM', 'AU', 'TL'].map(tipo => {
+  const EXAME_LABEL_CARD = { AVALIACAO: 'Avaliação', QM: 'QM', AU: 'AU', EM: 'EM', TL: 'TL' };
+  const botoesExame = ['AVALIACAO', 'QM', 'AU', 'EM', 'TL'].map(tipo => {
     const disponivel = examesMap.hasOwnProperty(tipo);
     return `<button type="button" onclick="toggleExameCard(event, '${cardId}', ${curso.id}, '${tipo}', ${disponivel})"
         id="${cardId}-btn-${tipo}" data-preco="${examesMap[tipo] || 0}"
@@ -87,8 +87,8 @@ function renderCardCurso(curso) {
           </div>
         ` : ''}
         <div class="flex items-center justify-between text-xs">
-          <span class="font-semibold text-gray-800">${curso.carga_horaria_horas || 0}h</span>
-          <span class="font-semibold text-primary" id="${cardId}-preco">${curso.preco > 0 ? 'R$ ' + parseFloat(curso.preco).toFixed(2).replace('.', ',') : 'Gratuito'}</span>
+          <span class="font-semibold text-primary">${curso.carga_horaria_horas || 0}h</span>
+          <span class="font-semibold text-primary" id="${cardId}-preco">${curso.preco > 0 ? 'R$ ' + parseFloat(curso.preco).toFixed(2).replace('.', ',') : 'Livre'}</span>
         </div>
       </div>
     </div>

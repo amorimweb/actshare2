@@ -16,6 +16,9 @@ $concluida    = $body['concluida']    ?? false;
 $tempoParada  = $body['tempo_parada'] ?? 0;
 
 $db = getDB();
+produtoVerificarAula($db, $matriculaId, $aulaId, (int)$user['id']);
+$st = $db->prepare('SELECT tipo FROM aulas WHERE id = ?'); $st->execute([$aulaId]);
+if ($st->fetchColumn() === 'quiz' && $concluida) jsonError('Finalize o quiz para concluir esta aula.', 403);
 
 // Verifica que a matrícula pertence ao usuário
 $stmt = $db->prepare('SELECT id FROM matriculas WHERE id = ? AND aluno_id = ? LIMIT 1');

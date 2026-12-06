@@ -111,15 +111,50 @@ require __DIR__ . '/layout/header.php';
 <script>
   const CARRINHO_KEY = 'act_carrinho';
   const CUPOM_KEY = 'act_cupom_ativo';
-  const EXAME_TIPO_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame QM', AU: 'Exame AU', TL: 'Exame TL' };
+  const EXAME_TIPO_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame QM', AU: 'Exame AU', EM: 'Exame EM', TL: 'Exame TL' };
   let cupomAtivo = null;
   let faixasDesconto = [];
   let cursosCache = {}; // curso_id -> { preco, exames: [{tipo,preco,ativo}] }
 
   document.addEventListener('DOMContentLoaded', async () => {
     try { faixasDesconto = await apiFetch(BASE + '/api/configuracoes/desconto-progressivo'); } catch { faixasDesconto = []; }
+    await adicionarExtensaoPrazoDaURL();
     await carregarCarrinho();
   });
+
+  // Vem do botão "Comprar mais prazo" no Painel Gestor/Alunos — adiciona um
+  // item especial ao carrinho (sem curso_id/combo_id) que, ao ser pago,
+  // estende o prazo de uma matrícula já existente em vez de criar uma nova.
+  async function adicionarExtensaoPrazoDaURL() {
+    const params = new URLSearchParams(location.search);
+    const matriculaId = params.get('comprar_mais_prazo');
+    if (!matriculaId) return;
+
+    const opcao = params.get('opcao') === 'opcao2' ? 'opcao2' : 'opcao1';
+    const titulo = params.get('titulo') || 'Treinamento';
+
+    try {
+      const config = await apiFetch(BASE + '/api/configuracoes/comprar-mais-prazo');
+      const meses = parseInt(config['comprar_mais_prazo_' + opcao + '_meses']) || 1;
+      const preco = parseFloat(config['comprar_mais_prazo_' + opcao + '_preco']) || 0;
+
+      const cart = getCarrinho();
+      const jaExiste = cart.some(i => i.tipo === 'prazo_extra' && i.matricula_id == matriculaId);
+      if (!jaExiste) {
+        cart.push({
+          tipo: 'prazo_extra', matricula_id: parseInt(matriculaId), opcao, meses,
+          titulo: `Mais ${meses} mês${meses != 1 ? 'es' : ''} de acesso — ${titulo}`,
+          preco, vagas: 1,
+        });
+        saveCarrinho(cart);
+      }
+    } catch (e) {
+      // Se falhar, o aluno só não vê o item pré-adicionado — não trava o carrinho.
+    } finally {
+      // Limpa os parâmetros da URL pra não duplicar o item num refresh.
+      window.history.replaceState({}, '', BASE + '/carrinho');
+    }
+  }
 
   function percentualProgressivo(vagas) {
     for (let i = faixasDesconto.length - 1; i >= 0; i--) {
@@ -156,7 +191,11 @@ require __DIR__ . '/layout/header.php';
       if (cursosCache[id]) return;
       try {
         const curso = await apiFetch(BASE + '/api/cursos/' + id);
-        cursosCache[id] = { preco: parseFloat(curso.preco), exames: curso.exames || [] };
+        cursosCache[id] = {
+          preco: parseFloat(curso.preco), exames: curso.exames || [],
+          frase_desconto_pix: curso.frase_desconto_pix || null,
+          percentual_desconto_pix: curso.percentual_desconto_pix != null ? parseFloat(curso.percentual_desconto_pix) : null,
+        };
       } catch { cursosCache[id] = { preco: null, exames: [] }; }
     }));
     
@@ -196,6 +235,27 @@ require __DIR__ . '/layout/header.php';
     const container = document.getElementById('carrinho-itens-list');
 
     container.innerHTML = cart.map((item, idx) => {
+      if (item.tipo === 'prazo_extra') {
+        const precoExt = parseFloat(item.preco);
+        return `
+          <div class="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm flex items-center justify-between gap-5">
+            <div class="flex items-center gap-4 min-w-0">
+              <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white flex-shrink-0">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <span class="inline-block text-[9px] bg-amber-50 text-amber-600 border border-amber-200 rounded px-1.5 py-0.5 font-bold uppercase mb-1">Extensão de Prazo</span>
+                <h4 class="font-bold text-gray-800 text-sm line-clamp-2">${esc(item.titulo)}</h4>
+              </div>
+            </div>
+            <div class="text-right flex flex-col items-end shrink-0">
+              <span class="font-extrabold text-gray-800 text-sm whitespace-nowrap">R$ ${precoExt.toFixed(2).replace('.', ',')}</span>
+              <button onclick="removerItem(${idx})" class="text-[10px] text-red-500 font-bold hover:text-red-700 hover:underline mt-1.5">Excluir</button>
+            </div>
+          </div>
+        `;
+      }
+
       const preco = parseFloat(item.preco);
       const subtotal = preco * item.vagas;
       const pct = percentualProgressivo(item.vagas);
@@ -231,6 +291,10 @@ require __DIR__ . '/layout/header.php';
             <div class="min-w-0">
               <h4 class="font-bold text-gray-800 text-sm line-clamp-2">${esc(item.titulo)}</h4>
               <p class="text-xs text-gray-400 mt-0.5">Valor unitário: R$ ${preco.toFixed(2).replace('.', ',')}</p>
+              ${cursoInfo && cursoInfo.frase_desconto_pix
+                ? `<p class="text-[11px] text-secondary font-semibold mt-0.5">${esc(cursoInfo.frase_desconto_pix)}</p>`
+                : ''
+              }
               <div class="mt-1 flex flex-wrap gap-1.5 items-center">
                 ${item.combo_id
                   ? `<span class="inline-block text-[9px] bg-secondary/10 text-secondary border border-secondary/30 rounded px-1.5 py-0.5 font-bold">Combo</span>`

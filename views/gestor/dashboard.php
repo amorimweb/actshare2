@@ -354,6 +354,28 @@ require __DIR__ . '/../layout/header.php';
   </div>
 </div>
 
+<!-- Modal Comprar Mais Prazo -->
+<div id="modal-comprar-mais-prazo" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+    <div class="flex items-center justify-between mb-1">
+      <h3 class="text-lg font-bold text-slate-800">Comprar Mais Prazo</h3>
+      <button onclick="fecharModalComprarMaisPrazo()" class="text-slate-400 hover:text-slate-600">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <p id="cmp-curso-titulo" class="text-xs text-slate-400 mb-4 font-semibold"></p>
+    <p id="cmp-texto-explicativo" class="text-sm text-slate-600 mb-5"></p>
+
+    <div id="cmp-opcoes" class="space-y-2 mb-4"></div>
+
+    <div id="cmp-erro" class="hidden bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-4 py-2 mb-4"></div>
+
+    <button onclick="confirmarComprarMaisPrazo()" class="w-full bg-primary text-white font-semibold py-2.5 rounded-lg hover:bg-blue-900 transition-colors">
+      Ir para o Carrinho
+    </button>
+  </div>
+</div>
+
 <!-- 4. Modal Relatório Resumo (Print-Friendly) -->
 <div id="modal-relatorio-resumo" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
   <div class="bg-white rounded-3xl max-w-4xl w-full p-8 shadow-2xl relative my-8 animate-scaleUp print:p-0 print:shadow-none print:my-0">
@@ -694,7 +716,8 @@ require __DIR__ . '/../layout/header.php';
               data_conclusao: mat.data_conclusao,
               data_inicio: mat.created_at || mat.data_inicio,
               data_fim: mat.data_fim_acesso,
-              exam_aprovado: mat.exam_aprovado
+              exam_aprovado: mat.exam_aprovado,
+              exames_selecionados: mat.exames_selecionados || ''
             });
           });
         }
@@ -794,7 +817,10 @@ require __DIR__ . '/../layout/header.php';
             </button>
           </td>
           <td class="px-6 py-4 text-right whitespace-nowrap">
-            <a href="${BASE}/cursos/${row.curso_id}" class="text-[10px] font-bold text-primary hover:underline">Comprar +</a>
+            ${temExameExgl(row.exames_selecionados)
+              ? `<span class="text-[10px] text-slate-350" title="Produtos com Exame Exemplar Global não podem comprar mais prazo">Indisponível</span>`
+              : `<button onclick="abrirModalComprarMaisPrazo(${row.matricula_id}, '${(row.curso_titulo || '').replace(/'/g, "\\'")}')" class="text-[10px] font-bold text-primary hover:underline">Comprar mais prazo</button>`
+            }
           </td>
         </tr>
       `;
@@ -1001,6 +1027,14 @@ require __DIR__ . '/../layout/header.php';
   }
 
   function atualizarVagasDisponiveisModal(cursoObj) {
+    // cursoObj pode não existir mais após um recarregamento (ex.: o próprio
+    // contrato do curso sumiu da lista) — sem essa checagem o clique em
+    // remover/incluir travava com "Cannot read properties of undefined
+    // (reading 'vagas_totais')" e a tela ficava sem atualizar.
+    if (!cursoObj) {
+      fecharModalAluno();
+      return;
+    }
     const disponiveis = Math.max(0, parseInt(cursoObj.vagas_totais) - parseInt(cursoObj.vagas_usadas));
     document.getElementById('modal-vagas-disponiveis').textContent = `VAGAS DISPONÍVEIS: ${disponiveis}`;
   }
@@ -1070,11 +1104,12 @@ require __DIR__ . '/../layout/header.php';
       
       emailInput.value = '';
       await carregarTreinamentos(); // Recarrega vagas
-      
+
       // Atualiza modal
       const cursoObj = listTreinamentos.find(c => c.curso_id === selectedCursoId);
       atualizarVagasDisponiveisModal(cursoObj);
-      
+      if (!cursoObj) return;
+
       await atualizarListaParticipantesModal();
 
     } catch (err) {
@@ -1091,11 +1126,12 @@ require __DIR__ . '/../layout/header.php';
     try {
       await apiDelete(BASE + `/api/master/cursos/${selectedCursoId}/participante/${alunoId}`);
       await carregarTreinamentos();
-      
+
       // Atualiza modal
       const cursoObj = listTreinamentos.find(c => c.curso_id === selectedCursoId);
       atualizarVagasDisponiveisModal(cursoObj);
-      
+      if (!cursoObj) return;
+
       await atualizarListaParticipantesModal();
     } catch(err) {
       alert(err.message || 'Erro ao remover aluno.');
@@ -1141,6 +1177,7 @@ require __DIR__ . '/../layout/header.php';
       
       const cursoObj = listTreinamentos.find(c => c.curso_id === selectedCursoId);
       atualizarVagasDisponiveisModal(cursoObj);
+      if (!cursoObj) return;
 
       await atualizarListaParticipantesModal();
     } catch(err) {
@@ -1199,6 +1236,73 @@ require __DIR__ . '/../layout/header.php';
 
   function fecharModalRelatorio() {
     document.getElementById('modal-relatorio-resumo').classList.add('hidden');
+  }
+
+  // ========================================== MODAL COMPRAR MAIS PRAZO ==========================================
+  // Produtos com componente de Exame Exemplar Global (QM/AU/EM/TL) nunca
+  // podem comprar mais prazo (trava do escopo V17) — a config de texto/
+  // preços é editada pelo Admin em Configurações > Comprar Mais Prazo.
+  function temExameExgl(examesSelecionadosCsv) {
+    const selecionados = (examesSelecionadosCsv || '').split(',').filter(Boolean);
+    return selecionados.some(t => ['QM', 'AU', 'EM', 'TL'].includes(t));
+  }
+
+  let _cmpMatriculaId = null;
+  let _cmpConfig = null;
+  let _cmpOpcaoEscolhida = null;
+  let _cmpCursoTitulo = '';
+
+  async function abrirModalComprarMaisPrazo(matriculaId, cursoTitulo) {
+    _cmpMatriculaId = matriculaId;
+    _cmpCursoTitulo = cursoTitulo;
+    _cmpOpcaoEscolhida = null;
+    document.getElementById('cmp-curso-titulo').textContent = cursoTitulo;
+    document.getElementById('cmp-erro').classList.add('hidden');
+    document.getElementById('cmp-texto-explicativo').textContent = 'Carregando...';
+    document.getElementById('cmp-opcoes').innerHTML = '';
+    document.getElementById('modal-comprar-mais-prazo').classList.remove('hidden');
+
+    try {
+      if (!_cmpConfig) {
+        _cmpConfig = await apiFetch(BASE + '/api/configuracoes/comprar-mais-prazo');
+      }
+      document.getElementById('cmp-texto-explicativo').textContent = _cmpConfig.comprar_mais_prazo_texto || '';
+      const opcoes = [
+        { meses: _cmpConfig.comprar_mais_prazo_opcao1_meses, preco: _cmpConfig.comprar_mais_prazo_opcao1_preco },
+        { meses: _cmpConfig.comprar_mais_prazo_opcao2_meses, preco: _cmpConfig.comprar_mais_prazo_opcao2_preco },
+      ];
+      document.getElementById('cmp-opcoes').innerHTML = opcoes.map((op, i) => `
+        <label class="flex items-center justify-between border border-gray-200 rounded-xl px-4 py-3 cursor-pointer hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-blue-50">
+          <span class="flex items-center gap-2 text-sm text-gray-700">
+            <input type="radio" name="cmp-opcao" value="${i}" onchange="_cmpOpcaoEscolhida = ${i}" class="accent-primary">
+            ${op.meses} mês${op.meses != 1 ? 'es' : ''}
+          </span>
+          <span class="font-bold text-gray-800">R$ ${parseFloat(op.preco).toFixed(2).replace('.', ',')}</span>
+        </label>
+      `).join('');
+    } catch (e) {
+      document.getElementById('cmp-texto-explicativo').textContent = '';
+      document.getElementById('cmp-erro').textContent = 'Erro ao carregar opções: ' + e.message;
+      document.getElementById('cmp-erro').classList.remove('hidden');
+    }
+  }
+
+  function fecharModalComprarMaisPrazo() {
+    document.getElementById('modal-comprar-mais-prazo').classList.add('hidden');
+  }
+
+  function confirmarComprarMaisPrazo() {
+    const err = document.getElementById('cmp-erro');
+    if (_cmpOpcaoEscolhida === null) {
+      err.textContent = 'Escolha uma das opções de prazo.';
+      err.classList.remove('hidden');
+      return;
+    }
+    // Leva pro carrinho pré-preenchido com a opção escolhida — o pagamento
+    // confirmado é quem efetivamente estende data_fim_acesso da matrícula
+    // (mesmo mecanismo de propagarPrazoAcessoDoItem, via Admin/Pedidos).
+    const sufixo = _cmpOpcaoEscolhida === 0 ? 'opcao1' : 'opcao2';
+    window.location.href = `${BASE}/carrinho?comprar_mais_prazo=${_cmpMatriculaId}&opcao=${sufixo}&titulo=${encodeURIComponent(_cmpCursoTitulo)}`;
   }
 
   // ========================================== MODAL DETALHE AVALIAÇÃO ==========================================

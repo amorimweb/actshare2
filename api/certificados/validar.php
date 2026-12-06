@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/db.php';
+require_once __DIR__ . '/../../includes/produtos.php';
 require_once __DIR__ . '/../../includes/response.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') methodNotAllowed();
@@ -10,6 +11,56 @@ if (empty($codigo)) {
 }
 
 $db = getDB();
+
+// 0. Certificado de Exame Exemplar Global (codigo_certificado gravado
+// verbatim em exame_tentativas, formato [CÓDIGO_CURSO]-[TIPO]-[tentativa_id]
+// — ver api/aluno/exame_finalizar.php). Checado primeiro por ser um match
+// exato, sem ambiguidade com o padrão legado de 2 partes abaixo.
+$stmtExgl = $db->prepare("
+    SELECT et.id, et.matricula_id, m.curso_id, et.codigo_certificado, et.resultado, et.finalizado_em, ec.tipo AS exame_tipo,
+           u.nome AS aluno_nome, u.documento AS aluno_documento,
+           c.titulo AS curso_nome, c.carga_horaria_horas, c.nome_certificado,
+           i.nome AS instrutor_nome, i.assinatura_url
+    FROM exame_tentativas et
+    JOIN exames_curso ec ON ec.id = et.exame_curso_id
+    JOIN matriculas m ON m.id = et.matricula_id
+    JOIN usuarios u ON u.id = m.aluno_id
+    JOIN cursos c ON c.id = m.curso_id
+    LEFT JOIN instrutores i ON c.instrutor_id = i.id
+    WHERE et.codigo_certificado = ? AND (et.resultado = 'aprovado' OR (c.modelo_produto = 2 AND ec.tipo = 'AVALIACAO'))
+    LIMIT 1
+");
+$stmtExgl->execute([$codigo]);
+$certExgl = $stmtExgl->fetch();
+
+if ($certExgl) {
+    $c = produtoCurso($db, (int)$certExgl['curso_id']);
+    $parte = $certExgl['exame_tipo'] === 'AVALIACAO' ? 'avaliacao' : 'exame';
+    if (!produtoPesquisaOk($db, (int)$certExgl['matricula_id'], produtoPesquisaId($db, $c, $parte), 'tentativa:' . $certExgl['id'])) jsonError('Certificado ainda não liberado.', 404);
+    $EXAME_TIPO_LABEL = ['AVALIACAO' => 'Avaliação', 'QM' => 'Exame QM', 'AU' => 'Exame AU', 'EM' => 'Exame EM', 'TL' => 'Exame TL'];
+    jsonOk([
+        'tipo'                 => 'exame_exgl',
+        'cliente_nome'         => $certExgl['aluno_nome'],
+        'documento'            => $certExgl['aluno_documento'] ?: '—',
+        'curso_nome'           => ($certExgl['nome_certificado'] ?: $certExgl['curso_nome']) . ' — ' . ($EXAME_TIPO_LABEL[$certExgl['exame_tipo']] ?? $certExgl['exame_tipo']),
+        'carga_horaria'        => (int)$certExgl['carga_horaria_horas'],
+        'data_conclusao'       => $certExgl['finalizado_em'],
+        'tipo_texto'           => $certExgl['resultado'] === 'aprovado' ? 'aprovacao' : 'participacao',
+        'instrutor_nome'       => $certExgl['instrutor_nome'] ?: 'ActShare',
+        'assinatura_url'       => $certExgl['assinatura_url'] ?: '',
+        'codigo_autenticidade' => $codigo,
+        'valido'               => true,
+    ]);
+}
+
+// Certificado do treinamento nos modelos 1 e 5, independente do EXGL.
+$st = $db->prepare("SELECT m.*, c.titulo curso_nome, c.nome_certificado, c.carga_horaria_horas, u.nome aluno_nome, u.documento FROM matriculas m JOIN cursos c ON c.id = m.curso_id JOIN usuarios u ON u.id = m.aluno_id WHERE c.modelo_produto IN (1,5) AND CONCAT(c.codigo, '-T-', m.id) = ? LIMIT 1");
+$st->execute([$codigo]); $treino = $st->fetch();
+if ($treino) {
+ $c = produtoCurso($db, (int)$treino['curso_id']);
+ if (!produtoTreinamentoStatus($db, $c, (int)$treino['id'])['concluido']) jsonError('Certificado ainda não liberado.', 404);
+ jsonOk(['tipo'=>'treinamento', 'cliente_nome'=>$treino['aluno_nome'], 'documento'=>$treino['documento'] ?: '—', 'curso_nome'=>$treino['nome_certificado'] ?: $treino['curso_nome'], 'carga_horaria'=>(int)$treino['carga_horaria_horas'], 'data_conclusao'=>$treino['data_conclusao'], 'tipo_texto'=>'participacao', 'codigo_autenticidade'=>$codigo, 'valido'=>true]);
+}
 
 // 1. Tenta decodificar o código no padrão [CÓDIGO_CURSO]-[SEQ]
 $partes = explode('-', $codigo);

@@ -13,6 +13,7 @@
     <div class="flex items-center justify-between mb-4">
       <h1 id="ca-titulo" class="text-xl font-bold text-gray-800"></h1>
       <div class="flex gap-2">
+        <a href="<?= BASE_PATH ?>/admin/pedidos?curso_id=<?= (int)($_GET['id'] ?? 0) ?>" class="text-sm border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50" title="Cria um pedido manual (fora da loja) já com este curso selecionado — uso típico para contratos B2B negociados diretamente com uma empresa.">+ Pedido Manual (B2B)</a>
         <button onclick="editarCursoInfo()" class="text-sm border border-gray-300 text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50">Editar</button>
         <button onclick="excluirCurso()" class="text-sm bg-red-50 border border-red-200 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100">Excluir</button>
       </div>
@@ -233,9 +234,8 @@
   <div class="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
     <h2 class="text-lg font-bold text-gray-800 mb-5">Editar Informações do Curso</h2>
     <form id="form-editar-curso" class="space-y-4">
-      <?php $produtoPrefix = 'ec'; require __DIR__ . '/produto-config.php'; ?>
       <div id="ec-dados" class="space-y-4">
-      
+
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-2">
           <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Título do Curso (Loja) *</label>
@@ -249,18 +249,18 @@
 
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-2">
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nome para o Certificado</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nome do Produto para o Certificado</label>
           <input type="text" id="ec-nome-certificado" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Prazo (Dias)</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Prazo de Término do Produto (Dias)</label>
           <input type="number" id="ec-prazo-acesso" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
       </div>
 
       <div>
         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Descrição</label>
-        <textarea id="ec-descricao" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+        <textarea data-rich-text data-rich-color="#27A89E" id="ec-descricao" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
@@ -269,7 +269,7 @@
           <input type="number" id="ec-carga" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Preço (R$)</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Preço (R$) - se vazio/zero = Livre (Gratuito)</label>
           <input type="number" id="ec-preco" min="0" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
       </div>
@@ -295,7 +295,7 @@
         <div>
           <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Instrutor</label>
           <select id="ec-instrutor" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary">
-            <option value="">Sem instrutor</option>
+            <option value="">ActShare</option>
           </select>
         </div>
       </div>
@@ -310,12 +310,9 @@
           <input type="checkbox" id="ec-ativo" class="rounded accent-primary"> Ativo
         </label>
         <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
-          <input type="checkbox" id="ec-publico" class="rounded accent-primary"> Público (Vendas)
+          <input type="checkbox" id="ec-publico" class="rounded accent-primary"> Disponível na Loja
         </label>
-        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
-          <input type="checkbox" id="ec-disponivel-loja" class="rounded accent-primary"> Disponível na Loja
-        </label>
-        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
+        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750" title="Mostra um botão (+) ao lado do nome do instrutor na página do curso, que abre o currículo dele.">
           <input type="checkbox" id="ec-exibir-instrutor" class="rounded accent-primary"> Exibir Instrutor
         </label>
       </div>
@@ -340,35 +337,27 @@
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-bold text-gray-700 uppercase">Diferencial do Treinamento</label>
-              <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600"><input type="checkbox" id="ec-vis-diferencial" class="rounded accent-primary"> Visível</label>
-            </div>
-            <textarea id="ec-diferencial" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Diferencial do Treinamento</label>
+            <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600 mb-1"><input type="checkbox" id="ec-vis-diferencial" class="rounded accent-primary"> Visível</label>
+            <textarea data-rich-text id="ec-diferencial" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-bold text-gray-700 uppercase">Conteúdo Programático</label>
-              <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600"><input type="checkbox" id="ec-vis-conteudo" class="rounded accent-primary"> Visível</label>
-            </div>
-            <textarea id="ec-conteudo" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Conteúdo Programático</label>
+            <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600 mb-1"><input type="checkbox" id="ec-vis-conteudo" class="rounded accent-primary"> Visível</label>
+            <textarea data-rich-text id="ec-conteudo" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-bold text-gray-700 uppercase">Público Alvo</label>
-              <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600"><input type="checkbox" id="ec-vis-publico-alvo" class="rounded accent-primary"> Visível</label>
-            </div>
-            <textarea id="ec-publico-alvo" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Público Alvo</label>
+            <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600 mb-1"><input type="checkbox" id="ec-vis-publico-alvo" class="rounded accent-primary"> Visível</label>
+            <textarea data-rich-text id="ec-publico-alvo" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-bold text-gray-700 uppercase">Demais Condições (material, certificados etc.)</label>
-              <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600"><input type="checkbox" id="ec-vis-condicoes" class="rounded accent-primary"> Visível</label>
-            </div>
-            <textarea id="ec-condicoes" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Demais Condições (material, certificados etc.)</label>
+            <label class="flex items-center gap-1.5 text-[10px] font-semibold text-gray-600 mb-1"><input type="checkbox" id="ec-vis-condicoes" class="rounded accent-primary"> Visível</label>
+            <textarea data-rich-text id="ec-condicoes" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-100 p-3 rounded-lg">
@@ -380,21 +369,22 @@
           </div>
         </div>
       </div>
+      </div>
+
+      <?php $produtoPrefix = 'ec'; require __DIR__ . '/produto-config.php'; ?>
 
       <div id="ec-form-erro" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-2"></div>
-      
+
       <div class="flex gap-3 pt-2">
         <button type="submit" id="btn-salvar-ec" class="flex-1 bg-primary text-white font-medium py-2.5 rounded-lg">Salvar Alterações</button>
         <button type="button" onclick="fecharModalEditarCurso()" class="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg">Cancelar</button>
-      </div>
-
       </div>
     </form>
   </div>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/produto-admin.js?v=2"></script>
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=19"></script>
+<script src="<?= BASE_PATH ?>/assets/js/produto-admin.js?v=3"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=21"></script>
 <script>
   const cursoAdminId = <?= (int)($_GET['id'] ?? 0) ?>;
   document.addEventListener('DOMContentLoaded', () => carregarCursoAdmin(cursoAdminId));

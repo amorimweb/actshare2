@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../includes/produtos.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 
@@ -45,7 +46,7 @@ if ($method === 'GET') {
         }
     }
 
-    $result = array_map(fn($r) => array_merge($r, [
+    $result = array_map(fn($r) => array_merge(produtoPublico($r), [
         'categoria' => $r['categoria_nome'] ? ['nome' => $r['categoria_nome'], 'slug' => $r['categoria_slug']] : null,
         'instrutor' => $r['instrutor_nome']  ? ['nome' => $r['instrutor_nome']]  : null,
         'exames'    => $examesPorCurso[$r['id']] ?? [],
@@ -73,6 +74,8 @@ if ($method === 'POST') {
         $codigo = 'C' . str_pad((string)$proximoId, 6, '0', STR_PAD_LEFT);
     }
 
+    $db->beginTransaction();
+    try {
     $stmt->execute([
         $body['titulo']                  ?? '',
         $body['nome_certificado']        ?? null,
@@ -94,6 +97,10 @@ if ($method === 'POST') {
     ]);
 
     $id   = $db->lastInsertId();
+    $db->prepare('UPDATE cursos SET prazo_conclusao_dias = ? WHERE id = ?')->execute([$body['prazo_acesso_dias'] ?? 180, $id]);
+    produtoSalvar($db, (int)$id, $body);
+    $db->commit();
+    } catch (Throwable $e) { $db->rollBack(); jsonError($e->getMessage(), 400); }
     $stmt = $db->prepare('SELECT * FROM cursos WHERE id = ?');
     $stmt->execute([$id]);
     jsonOk($stmt->fetch(), 201);

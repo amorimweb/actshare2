@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../includes/produtos.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/matriculas.php';
@@ -31,7 +32,8 @@ $totalVagasCursosPF = 0;  // soma de vagas de todos os cursos do pedido (regra P
 $totalBrutoCursosPF = 0.0; // soma dos subtotais desses mesmos cursos, base sobre a qual o % de desconto PF incide
 $itensProcessados = [];
 
-// 1. Processar cada item do carrinho (curso avulso ou combo)
+// 1. Processar cada item do carrinho (curso avulso, combo, ou extensão de
+// prazo de uma matrícula já existente — "Comprar mais prazo")
 foreach ($itens as $item) {
     $comboId   = (int)($item['combo_id']   ?? 0);
     $cursoId   = (int)($item['curso_id']   ?? 0);
@@ -39,6 +41,44 @@ foreach ($itens as $item) {
     $examesTipos = array_filter(array_map('trim', explode(',', strtoupper($item['exames_selecionados'] ?? ''))));
 
     if ($vagas <= 0) $vagas = 1;
+
+    if (!empty($item['tipo']) && $item['tipo'] === 'prazo_extra') {
+        $matriculaId = (int)($item['matricula_id'] ?? 0);
+        $meses = (int)($item['meses'] ?? 0);
+        if (!$matriculaId || !$meses) jsonError('Item de extensão de prazo inválido.', 400);
+
+        // Confirma que a matrícula pertence ao comprador (ou a um aluno da
+        // sua organização, se ele for gestor) e que o produto NÃO envolve
+        // Exame Exemplar Global (trava do escopo V17 — nunca pode comprar
+        // mais prazo nesse caso).
+        $stmtM = $db->prepare('
+            SELECT m.id, m.exames_selecionados, m.aluno_id
+            FROM matriculas m
+            LEFT JOIN membros_organizacao mo ON mo.usuario_id = m.aluno_id
+            LEFT JOIN organizacoes org ON org.id = mo.organizacao_id AND org.gestor_id = ?
+            WHERE m.id = ? AND (m.aluno_id = ? OR org.id IS NOT NULL)
+            LIMIT 1
+        ');
+        $stmtM->execute([$user['id'], $matriculaId, $user['id']]);
+        $matricula = $stmtM->fetch();
+        if (!$matricula) jsonError('Matrícula não encontrada.', 404);
+
+        $examesMat = array_filter(explode(',', $matricula['exames_selecionados'] ?? ''));
+        if (array_intersect($examesMat, ['QM', 'AU', 'EM', 'TL'])) {
+            jsonError('Produtos com Exame Exemplar Global não podem comprar mais prazo.', 400);
+        }
+
+        $opcaoChave = (($item['opcao'] ?? '') === 'opcao2') ? 'opcao2' : 'opcao1';
+        $precoConfig = (float)($config['comprar_mais_prazo_' . $opcaoChave . '_preco'] ?? 0);
+        $mesesConfig = (int)($config['comprar_mais_prazo_' . $opcaoChave . '_meses'] ?? $meses);
+
+        $totalBruto += $precoConfig;
+        $itensProcessados[] = [
+            'combo_id' => null, 'curso_id' => null, 'vagas' => 1, 'preco_unitario' => $precoConfig,
+            'com_prova' => 0, 'exames' => '', 'matricula_extensao_id' => $matriculaId, 'meses_extensao' => $mesesConfig,
+        ];
+        continue;
+    }
 
     if ($comboId) {
         $stmt = $db->prepare('SELECT id, preco FROM combos WHERE id = ? AND ativo = 1 LIMIT 1');
@@ -88,7 +128,8 @@ foreach ($itens as $item) {
     }
 
     $precoUnitario = (float)$curso['preco'];
-    $examesValidos = [];
+    $examesValidos = produtoTiposExame($curso);
+    if (!empty($curso['modelo_produto'])) $examesTipos = [];
     if ($examesTipos) {
         $placeholders = implode(',', array_fill(0, count($examesTipos), '?'));
         $stmtEx = $db->prepare("SELECT tipo, preco FROM exames_curso WHERE curso_id = ? AND ativo = 1 AND tipo IN ($placeholders)");
@@ -190,11 +231,14 @@ try {
     $pedidoId = (int)$db->lastInsertId();
     
     $stmtItem = $db->prepare('
-        INSERT INTO itens_pedido (pedido_id, curso_id, combo_id, vagas, preco_unitario, com_prova, exames_selecionados)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO itens_pedido (pedido_id, curso_id, combo_id, vagas, preco_unitario, com_prova, exames_selecionados, matricula_extensao_id, meses_extensao)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ');
     foreach ($itensProcessados as $it) {
-        $stmtItem->execute([$pedidoId, $it['curso_id'], $it['combo_id'], $it['vagas'], $it['preco_unitario'], $it['com_prova'], $it['exames'] ?: null]);
+        $stmtItem->execute([
+            $pedidoId, $it['curso_id'], $it['combo_id'], $it['vagas'], $it['preco_unitario'], $it['com_prova'], $it['exames'] ?: null,
+            $it['matricula_extensao_id'] ?? null, $it['meses_extensao'] ?? null,
+        ]);
     }
     
     // Se usou cupom comum, incrementa usos

@@ -20,6 +20,7 @@
         <span id="curso-instrutor" class="flex items-center gap-1">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
         </span>
+        <button type="button" id="btn-curriculo-instrutor" onclick="abrirCurriculoInstrutor()" class="hidden w-5 h-5 shrink-0 inline-flex items-center justify-center rounded-full bg-gray-200 hover:bg-primary hover:text-white text-gray-600 text-xs font-bold leading-none" title="Ver currículo do instrutor">+</button>
       </div>
     </div>
 
@@ -67,7 +68,6 @@
 
   <!-- Módulos -->
   <div>
-    <h2 class="text-xl font-bold text-gray-800 mb-4">Conteúdo do Curso</h2>
     <div id="modulos-list" class="space-y-3"></div>
   </div>
 
@@ -93,6 +93,24 @@
 <div id="curso-error" class="hidden max-w-xl mx-auto px-4 py-20 text-center">
   <p class="text-gray-500">Curso não encontrado.</p>
   <a href="<?= BASE_PATH ?>/cursos" class="mt-4 inline-block text-primary hover:underline">← Voltar aos cursos</a>
+</div>
+
+<!-- Modal Currículo do Instrutor -->
+<div id="modal-curriculo-instrutor" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+  <div class="bg-white rounded-2xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold text-gray-800">Currículo do Instrutor</h2>
+      <button type="button" onclick="document.getElementById('modal-curriculo-instrutor').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">✕</button>
+    </div>
+    <div class="flex items-center gap-3 mb-4">
+      <img id="curriculo-instrutor-avatar" src="" alt="" class="w-14 h-14 rounded-full object-cover hidden">
+      <div>
+        <p id="curriculo-instrutor-nome" class="font-bold text-gray-800"></p>
+        <p id="curriculo-instrutor-qualificacoes" class="text-xs text-secondary font-medium"></p>
+      </div>
+    </div>
+    <p id="curriculo-instrutor-descricao" class="text-sm text-gray-600 whitespace-pre-line"></p>
+  </div>
 </div>
 
 <script>
@@ -123,10 +141,13 @@
     document.getElementById('curso-categoria').textContent  = cursoData.categoria?.nome || '';
     if (visivel('vis_carga_horaria')) document.getElementById('curso-carga').innerHTML += `${cursoData.carga_horaria_horas || 0}h de conteúdo`;
     else document.getElementById('curso-carga').classList.add('hidden');
-    document.getElementById('curso-instrutor').innerHTML   += cursoData.instrutor?.nome || '';
+    document.getElementById('curso-instrutor').innerHTML   += cursoData.instrutor?.nome || 'ActShare';
+    if (cursoData.exibir_instrutor == 1 && cursoData.instrutor) {
+      document.getElementById('btn-curriculo-instrutor').classList.remove('hidden');
+    }
     document.getElementById('curso-preco').textContent      = !visivel('vis_valor') ? '' : (cursoData.preco > 0
       ? 'R$ ' + parseFloat(cursoData.preco).toFixed(2).replace('.', ',')
-      : 'Gratuito');
+      : 'Livre');
 
     if (visivel('vis_video') && cursoData.video_url_explicativo) {
       document.getElementById('curso-video-frame').src = cursoData.video_url_explicativo;
@@ -198,7 +219,19 @@
     el.classList.toggle('hidden');
   }
 
-  const EXAME_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame Exemplar Global QM', AU: 'Exame Exemplar Global AU', TL: 'Exame Exemplar Global TL' };
+  function abrirCurriculoInstrutor() {
+    const inst = cursoData.instrutor;
+    if (!inst) return;
+    document.getElementById('curriculo-instrutor-nome').textContent = inst.nome || '';
+    document.getElementById('curriculo-instrutor-qualificacoes').textContent = [inst.qualificacao1, inst.qualificacao2].filter(Boolean).join(' · ');
+    document.getElementById('curriculo-instrutor-descricao').textContent = inst.descricao || 'Currículo não informado.';
+    const avatar = document.getElementById('curriculo-instrutor-avatar');
+    if (inst.avatar_url) { avatar.src = inst.avatar_url; avatar.classList.remove('hidden'); }
+    else avatar.classList.add('hidden');
+    document.getElementById('modal-curriculo-instrutor').classList.remove('hidden');
+  }
+
+  const EXAME_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame Exemplar Global QM', AU: 'Exame Exemplar Global AU', EM: 'Exame Exemplar Global EM', TL: 'Exame Exemplar Global TL' };
 
   function renderExamesOpcoes() {
     const container = document.getElementById('opcoes-prova-container');

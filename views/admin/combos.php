@@ -58,9 +58,9 @@
         <input type="url" id="combo-thumb" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Cursos Inclusos * (selecione 2 ou mais)</label>
-        <select id="combo-cursos" multiple size="6" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></select>
-        <p class="text-[10px] text-slate-400 mt-0.5">Ctrl/Cmd + clique para selecionar mais de um.</p>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Cursos Inclusos * (selecione 2 ou mais e defina o nível de cada um)</label>
+        <div id="combo-cursos-list" class="border border-gray-300 rounded-lg max-h-56 overflow-y-auto divide-y divide-gray-100"></div>
+        <p class="text-[10px] text-slate-400 mt-1">Nível: produtos do mesmo nível liberam juntos; o nível N só libera quando todos os produtos do nível N-1 forem concluídos. Deixe 1 em todos se não quiser hierarquia.</p>
       </div>
       <div class="grid grid-cols-3 gap-3 bg-slate-50 border border-slate-100 p-3 rounded-lg">
         <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
@@ -82,7 +82,7 @@
   </div>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=12"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=18"></script>
 <script>
   document.addEventListener('DOMContentLoaded', carregarCombosAdmin);
 </script>

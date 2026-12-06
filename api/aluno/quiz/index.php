@@ -24,16 +24,20 @@ $matricula = $stmt->fetch();
 if (!$matricula) {
     jsonError('Matrícula não encontrada ou aluno não matriculado neste curso.', 403);
 }
+require_once __DIR__ . '/../../../includes/produtos.php';
 $matriculaId = (int)$matricula['id'];
+$produto = produtoVerificarAula($db, $matriculaId, $id, (int)$user['id']);
 
 // 2. Busca se o aluno já respondeu ou possui tentativas salvas
-$stmt = $db->prepare('SELECT id, aprovado, tentativas_restantes, iniciado_em FROM quiz_resposta WHERE matricula_id = ? AND aula_id = ? LIMIT 1');
+$stmt = $db->prepare('SELECT id, aprovado, tentativas_restantes, iniciado_em, respostas_json FROM quiz_resposta WHERE matricula_id = ? AND aula_id = ? LIMIT 1');
 $stmt->execute([$matriculaId, $id]);
 $resposta = $stmt->fetch();
 
 $aprovado = $resposta ? (bool)$resposta['aprovado'] : false;
 $tentativasRestantes = $resposta ? (int)$resposta['tentativas_restantes'] : 5;
 $finalizado = $aprovado || ($tentativasRestantes <= 0);
+$correcao = json_decode($resposta['respostas_json'] ?? '[]', true) ?: [];
+if (!empty($produto['modelo_produto']) && !$matricula['e_prova'] && $correcao) $finalizado = true;
 
 // Tempo de prova controlado pelo servidor: grava o instante em que o aluno
 // abriu a prova na primeira vez, pra responder.php poder validar o tempo
@@ -64,15 +68,15 @@ $perguntas = $stmt->fetchAll();
 // 4. Caso não haja perguntas sorteadas, realiza o sorteio aleatório
 if (empty($perguntas)) {
     // Busca a quantidade a sortear configurada na aula
-    $stmt = $db->prepare('SELECT quizz_qtd_perguntas FROM aulas WHERE id = ? LIMIT 1');
+    $stmt = $db->prepare('SELECT quizz_qtd_perguntas, quiz_id FROM aulas WHERE id = ? LIMIT 1');
     $stmt->execute([$id]);
     $aula = $stmt->fetch();
     $qtdSortear = $aula ? (int)$aula['quizz_qtd_perguntas'] : 1;
     if ($qtdSortear <= 0) $qtdSortear = 1;
 
     // Busca todas as perguntas disponíveis no pool da aula
-    $stmt = $db->prepare('SELECT id, texto, imagem_url, justificativa FROM perguntas WHERE aula_id = ?');
-    $stmt->execute([$id]);
+    $stmt = $db->prepare(!empty($aula['quiz_id']) ? 'SELECT id, texto, imagem_url, justificativa FROM perguntas WHERE quiz_id = ?' : 'SELECT id, texto, imagem_url, justificativa FROM perguntas WHERE aula_id = ?');
+    $stmt->execute([!empty($aula['quiz_id']) ? $aula['quiz_id'] : $id]);
     $pool = $stmt->fetchAll();
 
     if (!empty($pool)) {
@@ -125,6 +129,7 @@ foreach ($perguntas as &$p) {
         // O gabarito só é enviado ao frontend se o aluno já finalizou o quizz
         if ($finalizado) {
             $item['correta'] = (bool)$opt['correta'];
+            foreach ($correcao as $d) if ((int)$d['pergunta_id'] === (int)$p['id']) $item['marcada'] = in_array((int)$opt['id'], $d['opcoes_escolhidas']);
         }
         $p['opcoes'][] = $item;
     }
@@ -141,6 +146,7 @@ $stmt->execute([$matriculaId, $id]);
 $iniciadoEm = $stmt->fetchColumn() ?: null;
 
 jsonOk([
+    'quizz_modelo' => !empty($produto['modelo_produto']) && !$matricula['e_prova'],
     'perguntas'            => $perguntas,
     'iniciado_em'          => $iniciadoEm,
     'aprovado'             => $aprovado,

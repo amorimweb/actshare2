@@ -1,4 +1,4 @@
-﻿Options -Indexes
+Options -Indexes
 
 # Cache de assets estáticos no navegador — sem isso, o vídeo do hero (e
 # imagens/css/js) é rebaixado do zero a cada visita/navegação de página.

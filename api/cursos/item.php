@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../includes/produtos.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 
@@ -11,7 +12,7 @@ if ($method === 'GET') {
     $db   = getDB();
     $stmt = $db->prepare('
         SELECT c.*, cat.nome AS categoria_nome, cat.slug AS categoria_slug,
-               i.nome AS instrutor_nome, i.qualificacao1, i.qualificacao2, i.avatar_url, i.assinatura_url
+               i.nome AS instrutor_nome, i.qualificacao1, i.qualificacao2, i.avatar_url, i.assinatura_url, i.descricao AS instrutor_descricao
         FROM cursos c
         LEFT JOIN categorias cat ON c.categoria_id = cat.id
         LEFT JOIN instrutores i  ON c.instrutor_id  = i.id
@@ -39,6 +40,7 @@ if ($method === 'GET') {
         'qualificacao2'  => $curso['qualificacao2'],
         'avatar_url'     => $curso['avatar_url'],
         'assinatura_url' => $curso['assinatura_url'],
+        'descricao'      => $curso['instrutor_descricao'],
     ] : null;
     $curso['modulos'] = $modulos;
 
@@ -57,16 +59,19 @@ if ($method === 'GET') {
     $stmtEx->execute([$id]);
     $curso['exames'] = $stmtEx->fetchAll();
 
-    jsonOk($curso);
+    jsonOk(produtoPublico($curso));
 }
 
 // PUT — atualiza curso (admin)
 if ($method === 'PUT') {
     requireAdmin();
     $body   = json_decode(file_get_contents('php://input'), true) ?? [];
+    $db = getDB(); $db->beginTransaction();
+    try {
     $fields = [
         'titulo', 'nome_certificado', 'codigo', 'descricao', 'thumb_url',
         'ativo', 'publico', 'categoria_id', 'instrutor_id', 'preco',
+        'frase_desconto_pix', 'percentual_desconto_pix',
         'carga_horaria_horas', 'prazo_acesso_dias', 'disponivel_loja',
         'certificado_template_url', 'certificado_config', 'certificado_liberacao',
         'exibir_instrutor',
@@ -100,11 +105,15 @@ if ($method === 'PUT') {
         }
     }
 
-    if (!$set && !array_key_exists('prerequisitos', $body)) jsonError('Nenhum campo para atualizar.', 400);
+    if (array_key_exists('prazo_acesso_dias', $body)) $db->prepare('UPDATE cursos SET prazo_conclusao_dias = ? WHERE id = ?')->execute([$body['prazo_acesso_dias'], $id]);
+    produtoSalvar($db, $id, $body);
+    if (!$set && !array_key_exists('prerequisitos', $body) && !array_key_exists('modelo_produto', $body)) jsonError('Nenhum campo para atualizar.', 400);
 
     $stmt = getDB()->prepare('SELECT * FROM cursos WHERE id = ?');
     $stmt->execute([$id]);
-    jsonOk($stmt->fetch());
+    $result = $stmt->fetch(); $db->commit();
+    } catch (Throwable $e) { $db->rollBack(); jsonError($e->getMessage(), 400); }
+    jsonOk($result);
 }
 
 // DELETE — remove curso (admin)

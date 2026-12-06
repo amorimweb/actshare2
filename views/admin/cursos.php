@@ -36,9 +36,8 @@
   <div class="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
     <h2 id="modal-titulo" class="text-lg font-bold text-gray-800 mb-5">Novo Produto</h2>
     <form id="form-curso" class="space-y-4">
-      <?php $produtoPrefix = 'curso'; require __DIR__ . '/produto-config.php'; ?>
-      <div id="curso-dados" class="space-y-4">
       <input type="hidden" id="curso-id">
+      <div id="curso-dados" class="space-y-4">
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-2">
           <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nome do Produto (Loja) *</label>
@@ -51,17 +50,17 @@
       </div>
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-2">
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nome para o Certificado</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nome do Produto para o Certificado</label>
           <input type="text" id="curso-nome-certificado" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Se vazio, usa o título">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Prazo (Dias)</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Prazo de Término do Produto (Dias)</label>
           <input type="number" id="curso-prazo-acesso" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Ilimitado">
         </div>
       </div>
       <div>
         <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Descrição</label>
-        <textarea id="curso-descricao" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
+        <textarea data-rich-text data-rich-color="#27A89E" id="curso-descricao" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"></textarea>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div id="curso-campo-carga">
@@ -69,7 +68,7 @@
           <input type="number" id="curso-carga" min="0" value="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Preço (R$)</label>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Preço (R$) - se vazio/zero = Livre (Gratuito)</label>
           <input type="number" id="curso-preco" min="0" step="0.01" value="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
         </div>
       </div>
@@ -83,7 +82,7 @@
         <div>
           <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Instrutor</label>
           <select id="curso-instrutor" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white">
-            <option value="">Sem instrutor</option>
+            <option value="">ActShare</option>
           </select>
         </div>
       </div>
@@ -96,28 +95,27 @@
           <input type="checkbox" id="curso-ativo" checked class="rounded accent-primary"> Ativo
         </label>
         <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
-          <input type="checkbox" id="curso-publico" class="rounded accent-primary"> Público (Vendas)
+          <input type="checkbox" id="curso-publico" class="rounded accent-primary"> Disponível na Loja
         </label>
-        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
-          <input type="checkbox" id="curso-disponivel-loja" checked class="rounded accent-primary"> Disponível na Loja
-        </label>
-        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
+        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750" title="Mostra um botão (+) ao lado do nome do instrutor na página do curso, que abre o currículo dele.">
           <input type="checkbox" id="curso-exibir-instrutor" class="rounded accent-primary"> Exibir Instrutor
         </label>
       </div>
+      </div>
+
+      <?php $produtoPrefix = 'curso'; require __DIR__ . '/produto-config.php'; ?>
+
       <div id="form-erro" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-2"></div>
       <div class="flex gap-3 pt-2">
         <button type="submit" id="btn-salvar-curso" class="flex-1 bg-primary text-white font-medium py-2.5 rounded-lg hover:bg-blue-900 transition-colors disabled:opacity-60">Salvar</button>
         <button type="button" onclick="fecharModalCurso()" class="px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">Cancelar</button>
       </div>
-
-      </div>
     </form>
   </div>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/produto-admin.js?v=2"></script>
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=19"></script>
+<script src="<?= BASE_PATH ?>/assets/js/produto-admin.js?v=3"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=21"></script>
 <script>
   document.addEventListener('DOMContentLoaded', async () => {
     await carregarCursosAdmin();

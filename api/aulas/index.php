@@ -10,8 +10,8 @@ if (empty($body['modulo_id']) || empty($body['titulo'])) jsonError('modulo_id e 
 
 $db   = getDB();
 $stmt = $db->prepare('
-    INSERT INTO aulas (modulo_id, titulo, ordem, video_url, duracao_min, descricao, tipo, e_prova, publica, quizz_qtd_perguntas, exemplar_global, nota_corte_tipo, nota_corte_valor, tempo_limite_minutos, bloquear_proctoring)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO aulas (modulo_id, titulo, ordem, video_url, duracao_min, descricao, tipo, e_prova, publica, quizz_qtd_perguntas, exemplar_global, nota_corte_tipo, nota_corte_valor, tempo_limite_minutos, bloquear_proctoring, quiz_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ');
 $stmt->execute([
     $body['modulo_id'],
@@ -29,6 +29,7 @@ $stmt->execute([
     $body['nota_corte_valor']    ?? 70,
     $body['tempo_limite_minutos']?? 0,
     $body['bloquear_proctoring'] ?? 0,
+    !empty($body['quiz_id']) ? (int)$body['quiz_id'] : null,
 ]);
 
 $id   = $db->lastInsertId();

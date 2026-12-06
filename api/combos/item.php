@@ -15,9 +15,10 @@ if ($method === 'GET') {
     if (!$combo) jsonError('Combo não encontrado.', 404);
 
     $stmtItens = $db->prepare('
-        SELECT ci.curso_id, c.titulo, c.preco, c.thumb_url, c.carga_horaria_horas
+        SELECT ci.curso_id, ci.nivel_hierarquia, c.titulo, c.preco, c.thumb_url, c.carga_horaria_horas
         FROM combo_itens ci JOIN cursos c ON ci.curso_id = c.id
         WHERE ci.combo_id = ?
+        ORDER BY ci.nivel_hierarquia, c.titulo
     ');
     $stmtItens->execute([$id]);
     $combo['cursos'] = $stmtItens->fetchAll();
@@ -53,11 +54,17 @@ if ($method === 'PUT') {
         ]);
 
         if (array_key_exists('curso_ids', $body)) {
-            $cursoIds = array_values(array_unique(array_map('intval', $body['curso_ids'] ?? [])));
-            if (count($cursoIds) < 2) throw new Exception('Um combo precisa ter pelo menos 2 cursos.');
+            // curso_ids: [{id, nivel}] — nivel é opcional, default 1 (sem hierarquia).
+            $itens = [];
+            foreach ($body['curso_ids'] ?? [] as $it) {
+                $cid = (int)(is_array($it) ? ($it['id'] ?? 0) : $it);
+                if (!$cid) continue;
+                $itens[$cid] = max(1, (int)(is_array($it) ? ($it['nivel'] ?? 1) : 1));
+            }
+            if (count($itens) < 1) throw new Exception('Um combo precisa ter pelo menos 1 produto.');
             $db->prepare('DELETE FROM combo_itens WHERE combo_id = ?')->execute([$id]);
-            $stmtItem = $db->prepare('INSERT INTO combo_itens (combo_id, curso_id) VALUES (?, ?)');
-            foreach ($cursoIds as $cid) $stmtItem->execute([$id, $cid]);
+            $stmtItem = $db->prepare('INSERT INTO combo_itens (combo_id, curso_id, nivel_hierarquia) VALUES (?, ?, ?)');
+            foreach ($itens as $cid => $nivel) $stmtItem->execute([$id, $cid, $nivel]);
         }
 
         $db->commit();

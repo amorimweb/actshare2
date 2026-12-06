@@ -2,6 +2,10 @@
   'use strict';
   // Only this small formatting vocabulary is interpreted. HTML stays literal text.
   function formatted(value) {
+    if (window.ActShareRich?.isRich(value)) {
+      const rich = document.createElement('span'); rich.className = 'formatted-text rich-output';
+      rich.append(window.ActShareRich.render(value)); return rich;
+    }
     const root = document.createElement('span');
     root.className = 'formatted-text';
     function inline(text, target) {
@@ -33,6 +37,7 @@
   }
 
   function editor(textarea) {
+    if (textarea.hasAttribute('data-rich-text')) return;
     if (textarea.dataset.formatReady || textarea.id === 'csv-texto' || textarea.dataset.noFormatting !== undefined) return;
     textarea.dataset.formatReady = '1';
     const bar = document.createElement('div'); bar.className = 'format-toolbar';
@@ -123,11 +128,12 @@
     const nodes = [];
     while (walker.nextNode()) {
       const node = walker.currentNode;
-      if (node.parentElement.closest('script,style,textarea,input,code,pre,.format-toolbar,.format-preview,.formatted-text,[contenteditable]')) continue;
-      if (/\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|^\s*(?:[-•]|\d+\.)\s+\S/m.test(node.nodeValue)) nodes.push(node);
+      if (node.parentElement.closest('script,style,textarea,input,code,pre,.format-toolbar,.format-preview,.formatted-text,.ql-toolbar,.ql-container,[contenteditable]')) continue;
+      if (window.ActShareRich?.isRich(node.nodeValue) || /\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|^\s*(?:[-•]|\d+\.)\s+\S/m.test(node.nodeValue)) nodes.push(node);
     }
     nodes.forEach(node => node.replaceWith(formatted(node.nodeValue)));
   }
+  window.ActShareFormat = formatted;
   function start() {
     enhance(document.body);
     const observer = new MutationObserver(records => {

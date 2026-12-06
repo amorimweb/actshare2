@@ -15,6 +15,7 @@ async function carregarPlayer(cursoId) {
   try {
     playerData = await apiFetch(_B() + '/api/aluno/curso/' + cursoId);
 
+    if ([3,4].includes(Number(playerData.curso.modelo_produto))) { location.href = _B() + '/painel/produto/' + cursoId; return; }
     (playerData.progresso || []).forEach(p => { progressoMap[p.aula_id] = p; });
 
     document.getElementById('player-loading').classList.add('hidden');
@@ -25,14 +26,15 @@ async function carregarPlayer(cursoId) {
     if (sidebarTitle) sidebarTitle.textContent = playerData.curso.titulo;
 
     // Dados do Instrutor no Card (Mockup)
-    if (playerData.curso.instrutor_nome) {
+    {
+      const nomeInstrutor = playerData.curso.instrutor_nome || 'ActShare';
       const nomeEl = document.getElementById('instrutor-nome');
-      if (nomeEl) nomeEl.textContent = playerData.curso.instrutor_nome;
+      if (nomeEl) nomeEl.textContent = nomeInstrutor;
       const cargoEl = document.getElementById('instrutor-cargo');
       if (cargoEl) cargoEl.textContent = playerData.curso.instrutor_qualificacao || 'Professor(a)';
       const avatarEl = document.getElementById('instrutor-avatar');
       if (avatarEl) {
-        avatarEl.src = playerData.curso.instrutor_avatar || 'https://ui-avatars.com/api/?background=0C1323&color=fff&name=' + encodeURIComponent(playerData.curso.instrutor_nome);
+        avatarEl.src = playerData.curso.instrutor_avatar || 'https://ui-avatars.com/api/?background=0C1323&color=fff&name=' + encodeURIComponent(nomeInstrutor);
       }
       const cardEl = document.getElementById('instrutor-card');
       if (cardEl) cardEl.classList.remove('hidden');
@@ -63,7 +65,7 @@ function renderSidebar() {
     const aulasComQuiz = [];
     aulasReais.forEach(a => {
       aulasComQuiz.push(a);
-      if (a.tipo !== 'quiz') {
+      if (a.tipo !== 'quiz' && !playerData.curso.modelo_produto) {
         aulasComQuiz.push({
           id: `quiz_din_${a.id}`,
           titulo: `Quiz de Fixação — ${a.titulo}`,
@@ -289,6 +291,10 @@ async function marcarConcluida() {
 }
 
 function atualizarProgressoLabel() {
+  if (playerData?.curso?.modelo_produto) {
+    const link = document.getElementById('btn-emitir-certificado');
+    if (link) { link.href = _B() + '/painel/produto/' + playerData.curso.id; link.onclick = null; }
+  }
   const todasAulas = (playerData?.curso?.modulos || []).flatMap(m => m.aulas || []);
   const concluidas = todasAulas.filter(a => progressoMap[a.id]?.concluida).length;
   const percentual = todasAulas.length ? Math.round((concluidas / todasAulas.length) * 100) : 0;
@@ -308,13 +314,14 @@ function atualizarProgressoLabel() {
   const certCard = document.getElementById('certificado-card');
   const certLock = document.getElementById('certificado-lock');
   if (certCard && certLock && todasAulas.length > 0) {
-    if (concluidas === todasAulas.length) {
+    if (concluidas === todasAulas.length && Number(playerData.curso.modelo_produto) !== 2) {
       certCard.classList.remove('hidden');
       certLock.classList.add('hidden');
       const certBtn = document.getElementById('btn-emitir-certificado');
       if (certBtn) {
         certBtn.href = '#';
-        certBtn.onclick = (e) => interceptarDownloadCertificado(e, playerData.curso.id);
+        if (playerData.curso.modelo_produto) { certBtn.href = _B() + '/painel/produto/' + playerData.curso.id; certBtn.onclick = null; }
+        else certBtn.onclick = (e) => interceptarDownloadCertificado(e, playerData.curso.id);
       }
     } else {
       certCard.classList.add('hidden');

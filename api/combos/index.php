@@ -13,9 +13,10 @@ if ($method === 'GET') {
     $combos = $db->query($sql)->fetchAll();
 
     $stmtItens = $db->prepare('
-        SELECT ci.curso_id, c.titulo, c.preco, c.thumb_url
+        SELECT ci.curso_id, ci.nivel_hierarquia, c.titulo, c.preco, c.thumb_url
         FROM combo_itens ci JOIN cursos c ON ci.curso_id = c.id
         WHERE ci.combo_id = ?
+        ORDER BY ci.nivel_hierarquia, c.titulo
     ');
     foreach ($combos as &$combo) {
         $stmtItens->execute([$combo['id']]);
@@ -28,8 +29,14 @@ if ($method === 'POST') {
     requireAdmin();
     $body = json_decode(file_get_contents('php://input'), true) ?? [];
     if (empty($body['titulo'])) jsonError('Título é obrigatório.', 400);
-    $cursoIds = array_values(array_unique(array_map('intval', $body['curso_ids'] ?? [])));
-    if (count($cursoIds) < 2) jsonError('Um combo precisa ter pelo menos 2 cursos.', 400);
+    // curso_ids: [{id, nivel}] — nivel é opcional, default 1 (sem hierarquia).
+    $itens = [];
+    foreach ($body['curso_ids'] ?? [] as $it) {
+        $cid = (int)(is_array($it) ? ($it['id'] ?? 0) : $it);
+        if (!$cid) continue;
+        $itens[$cid] = max(1, (int)(is_array($it) ? ($it['nivel'] ?? 1) : 1));
+    }
+    if (count($itens) < 1) jsonError('Um combo precisa ter pelo menos 1 produto.', 400);
 
     $db->beginTransaction();
     try {
@@ -49,8 +56,8 @@ if ($method === 'POST') {
         ]);
         $comboId = (int)$db->lastInsertId();
 
-        $stmtItem = $db->prepare('INSERT INTO combo_itens (combo_id, curso_id) VALUES (?, ?)');
-        foreach ($cursoIds as $cid) $stmtItem->execute([$comboId, $cid]);
+        $stmtItem = $db->prepare('INSERT INTO combo_itens (combo_id, curso_id, nivel_hierarquia) VALUES (?, ?, ?)');
+        foreach ($itens as $cid => $nivel) $stmtItem->execute([$comboId, $cid, $nivel]);
 
         $db->commit();
         jsonOk(['success' => true, 'id' => $comboId], 201);

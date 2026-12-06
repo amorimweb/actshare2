@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../includes/produtos.php';
 require_once __DIR__ . '/../../includes/db.php';
 require_once __DIR__ . '/../../includes/auth.php';
 
@@ -20,22 +21,36 @@ $stmt->execute([$user['id'], $exame['curso_id']]);
 $matricula = $stmt->fetch();
 if (!$matricula) jsonError('Você não está matriculado neste treinamento.', 403);
 
-$selecionados = array_filter(explode(',', $matricula['exames_selecionados'] ?? ''));
+$curso = produtoCurso($db, (int)$matricula['curso_id']);
+produtoVerificarAcesso($db, $matricula);
+if ((int)($curso['modelo_produto'] ?? 0) === 2 && !produtoTreinamentoStatus($db, $curso, (int)$matricula['id'])['concluido']) jsonError('Conclua o treinamento, os quizzes e a pesquisa antes da avaliação.', 403);
+$selecionados = !empty($curso['modelo_produto']) ? produtoTiposExame($curso) : array_filter(explode(',', $matricula['exames_selecionados'] ?? ''));
 if (!in_array($exame['tipo'], $selecionados)) {
     jsonError('Você não optou por este exame na compra do treinamento.', 403);
 }
 
 // Já existe tentativa em aberto? Retoma. Já existe tentativa finalizada?
-// Só permite nova se reprovado E dentro da janela de retake de 1 ano.
+// Regra do Exame Exemplar Global (escopo V17): só 1 tentativa gratuita de
+// refazer após reprovação, dentro de 1 ano. Reprovando a 2ª vez, não há
+// mais refação grátis — precisa comprar o produto de novo. Por isso a trava
+// é por CONTAGEM de tentativas já finalizadas, não só pelo prazo da última.
 $stmt = $db->prepare('SELECT * FROM exame_tentativas WHERE matricula_id = ? AND exame_curso_id = ? ORDER BY id DESC LIMIT 1');
 $stmt->execute([$matricula['id'], $exameCursoId]);
 $tentativaExistente = $stmt->fetch();
 
 if ($tentativaExistente && $tentativaExistente['finalizado_em']) {
-    if ($tentativaExistente['resultado'] === 'aprovado') {
-        jsonError('Você já foi aprovado neste exame.', 400);
+    if ($tentativaExistente['resultado'] === 'aprovado' || $exame['tipo'] === 'AVALIACAO') {
+        jsonOk(['resultado_final' => produtoResultadoTentativa($db, $tentativaExistente + ['exame_tipo' => $exame['tipo']], $curso)]);
     }
-    if ($tentativaExistente['prazo_retake_ate'] && strtotime($tentativaExistente['prazo_retake_ate']) < time()) {
+
+    $stmtCount = $db->prepare("SELECT COUNT(*) FROM exame_tentativas WHERE matricula_id = ? AND exame_curso_id = ? AND finalizado_em IS NOT NULL");
+    $stmtCount->execute([$matricula['id'], $exameCursoId]);
+    $tentativasFinalizadas = (int)$stmtCount->fetchColumn();
+
+    if ($tentativasFinalizadas >= 2) {
+        jsonError('Você já utilizou sua tentativa gratuita de refazer este exame. Para tentar novamente, é necessário adquirir o produto novamente.', 400);
+    }
+    if (!$tentativaExistente['prazo_retake_ate'] || strtotime($tentativaExistente['prazo_retake_ate']) < time()) {
         jsonError('O prazo para refazer este exame (1 ano após a reprovação) expirou.', 400);
     }
 }
@@ -46,11 +61,23 @@ if ($tentativaExistente && !$tentativaExistente['finalizado_em']) {
     $perguntaIds = json_decode($tentativaExistente['respostas_json'] ?? '[]', true)['sorteio'] ?? [];
 } else {
     // Sorteia N perguntas do banco do exame
+    $planoAssuntos = json_decode($exame['assuntos_config'] ?? '[]', true) ?: [];
     $stmt = $db->prepare('SELECT id FROM exame_perguntas WHERE exame_curso_id = ? ORDER BY RAND() LIMIT ?');
     $stmt->bindValue(1, $exameCursoId, PDO::PARAM_INT);
     $stmt->bindValue(2, (int)$exame['numero_questoes'], PDO::PARAM_INT);
     $stmt->execute();
     $perguntaIds = array_column($stmt->fetchAll(), 'id');
+    if ($planoAssuntos) {
+        $perguntaIds = [];
+        foreach ($planoAssuntos as $assunto => $qtd) {
+            $st = $db->prepare('SELECT id FROM exame_perguntas WHERE exame_curso_id = ? AND assunto_id = ? ORDER BY RAND() LIMIT ?');
+            $st->bindValue(1, $exameCursoId, PDO::PARAM_INT); $st->bindValue(2, (int)$assunto, PDO::PARAM_INT); $st->bindValue(3, (int)$qtd, PDO::PARAM_INT); $st->execute();
+            $ids = array_column($st->fetchAll(), 'id');
+            if (count($ids) !== (int)$qtd) jsonError('Banco de questões insuficiente para um dos assuntos. Fale com o administrador.', 400);
+            $perguntaIds = array_merge($perguntaIds, $ids);
+        }
+        shuffle($perguntaIds);
+    } elseif (count($perguntaIds) < (int)$exame['numero_questoes']) jsonError('O banco ainda não tem a quantidade de questões configurada.', 400);
 
     if (count($perguntaIds) < 1) {
         jsonError('Este exame ainda não tem perguntas cadastradas. Fale com o administrador.', 400);

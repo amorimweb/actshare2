@@ -1,4 +1,4 @@
-﻿Options -Indexes
+Options -Indexes
 
 # mod_dir redireciona (301) qualquer chamada sem barra final para uma rota-
 # pasta (ex: POST /api/cursos, que é a pasta física api/cursos/) adicionando

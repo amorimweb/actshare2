@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/produtos.php';
 /**
  * Verifica se o aluno já concluiu todos os pré-requisitos cadastrados para
  * o curso. Retorna [] se não há pendência, ou a lista de cursos pendentes
@@ -37,6 +38,8 @@ function recalcularConclusaoMatricula(PDO $db, int $matriculaId): array {
     if (!$mat) return ['percentual' => 0, 'concluido' => 0, 'aulas_completas' => false, 'pesquisa_ok' => false];
 
     $cursoId = (int)$mat['curso_id'];
+    $curso = produtoCurso($db, $cursoId);
+    if (!empty($curso['modelo_produto'])) return produtoRecalcular($db, $curso, ['id' => $matriculaId]);
 
     $stmtAulas = $db->prepare('
         SELECT COUNT(*) AS total
@@ -60,10 +63,20 @@ function recalcularConclusaoMatricula(PDO $db, int $matriculaId): array {
 
     $aulasCompletas = ($percentual >= 100);
 
+    // Gate da pesquisa é sempre o da Pesquisa Padrão (id=1) — a pesquisa do
+    // Treinamento. Desde que passamos a suportar múltiplas pesquisas
+    // nomeadas (ex.: uma pesquisa separada para o Exame Exemplar Global),
+    // contar "todas as perguntas de pesquisa_perguntas" sem filtrar por
+    // pesquisa_id exigiria respostas de pesquisas que nada têm a ver com a
+    // conclusão do treinamento.
     $pesquisaOk = true;
-    $totalPerguntasPesquisa = (int)$db->query('SELECT COUNT(*) FROM pesquisa_perguntas')->fetchColumn();
+    $totalPerguntasPesquisa = (int)$db->query('SELECT COUNT(*) FROM pesquisa_perguntas WHERE pesquisa_id = 1')->fetchColumn();
     if ($totalPerguntasPesquisa > 0) {
-        $stmtRespondidas = $db->prepare('SELECT COUNT(*) FROM pesquisa_respostas WHERE matricula_id = ?');
+        $stmtRespondidas = $db->prepare('
+            SELECT COUNT(*) FROM pesquisa_respostas pr
+            JOIN pesquisa_perguntas pp ON pp.id = pr.pergunta_id
+            WHERE pr.matricula_id = ? AND pp.pesquisa_id = 1
+        ');
         $stmtRespondidas->execute([$matriculaId]);
         $totalRespondidas = (int)$stmtRespondidas->fetchColumn();
         $pesquisaOk = ($totalRespondidas >= $totalPerguntasPesquisa);

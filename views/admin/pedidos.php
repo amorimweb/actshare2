@@ -89,9 +89,13 @@
   </div>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=19"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=21"></script>
 <script>
-  document.addEventListener('DOMContentLoaded', carregarPedidosAdmin);
+  document.addEventListener('DOMContentLoaded', async () => {
+    await carregarPedidosAdmin();
+    const cursoId = new URLSearchParams(location.search).get('curso_id');
+    if (cursoId) abrirNovoPedidoAdmin(parseInt(cursoId));
+  });
 </script>
 
     </div></main></div></body></html>

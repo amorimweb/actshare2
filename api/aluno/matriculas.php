@@ -8,7 +8,7 @@ $user = requireAuth();
 $db   = getDB();
 
 $stmt = $db->prepare('
-    SELECT m.*, c.titulo AS curso_titulo, c.thumb_url, c.carga_horaria_horas, i.nome AS instrutor_nome
+    SELECT m.*, c.modelo_produto, c.titulo AS curso_titulo, c.thumb_url, c.carga_horaria_horas, i.nome AS instrutor_nome
     FROM matriculas m
     JOIN cursos c ON m.curso_id = c.id
     LEFT JOIN instrutores i ON c.instrutor_id = i.id

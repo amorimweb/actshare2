@@ -1,11 +1,11 @@
 const fluxosProduto = {
   0: 'O cadastro anterior será preservado. Escolha um modelo para novos produtos.',
   '': 'Primeiro escolha um modelo de produto para definir as etapas.',
-  1: 'Treinamento e quizzes → pesquisa do treinamento → certificado de participação.',
-  2: 'Treinamento e quizzes → pesquisa do treinamento → avaliação. Reprovado: participação. Aprovado: sucesso.',
-  3: 'Avaliação → pesquisa da avaliação → resultado. Aprovado: sucesso. Reprovado: nenhum certificado.',
-  4: 'Exame EXGL → pesquisa do exame → resultado. Aprovado: sucesso. Reprovado: nenhum certificado.',
-  5: 'Dois caminhos independentes: treinamento → pesquisa → participação; EXGL → pesquisa → sucesso se aprovado.'
+  1: 'Treinamento e quizzes → pesquisa do treinamento → cert. participação.',
+  2: 'Treinamento e quizzes → pesquisa do treinamento → avaliação. Reprovado: cert. participação. Aprovado: cert. sucesso da avaliação.',
+  3: 'Avaliação → pesquisa da avaliação → resultado. Aprovado: cert. sucesso da avaliação. Reprovado: nenhum certificado.',
+  4: 'Exame EXGL → pesquisa do exame → resultado. Aprovado: cert. sucesso EXGL. Reprovado: nenhum certificado.',
+  5: 'Dois caminhos independentes: treinamento → pesquisa → cert. participação; EXGL → pesquisa → cert. sucesso EXGL se aprovado.'
 };
 function atualizarModeloProduto(prefix) {
   const modelo = document.getElementById(prefix + '-modelo').value;

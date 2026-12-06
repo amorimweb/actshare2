@@ -29,6 +29,8 @@ $matricula = $stmt->fetch();
 if (!$matricula) jsonError('Você não está matriculado neste curso.', 403);
 
 // Verifica restrição de liberação de certificado pela organização (para alunos normais)
+require_once __DIR__ . '/../../includes/produtos.php';
+produtoVerificarAcesso($db, $matricula);
 $bloqueadoEmpresa = false;
 if ($user['role'] === 'aluno') {
     $stmtOrg = $db->prepare('
@@ -65,6 +67,7 @@ foreach ($modulos as &$mod) {
     $stmt2 = $db->prepare('SELECT * FROM aulas WHERE modulo_id = ? ORDER BY ordem');
     $stmt2->execute([$mod['id']]);
     $mod['aulas'] = $stmt2->fetchAll();
+    if (!empty($curso['modelo_produto'])) $mod['aulas'] = array_values(array_filter($mod['aulas'], fn($a) => !$a['e_prova']));
 }
 
 // Progresso do aluno neste curso
@@ -84,7 +87,7 @@ $stmtExam->execute([$matricula['id']]);
 $hasApprovedExam = ((int)$stmtExam->fetchColumn()) > 0;
 
 jsonOk([
-    'curso'             => array_merge($curso, ['modulos' => $modulos]),
+    'curso'             => array_merge(produtoPublico($curso), ['modulos' => $modulos]),
     'matricula'         => $matricula,
     'progresso'         => $progresso,
     'has_approved_exam' => $hasApprovedExam,

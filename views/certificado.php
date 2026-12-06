@@ -1,3 +1,13 @@
+<?php
+require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/produtos.php';
+$produtoCert = produtoCurso(getDB(), (int)($_GET['curso'] ?? 0));
+if (!empty($produtoCert['modelo_produto'])) {
+ $modelo = (int)$produtoCert['modelo_produto'];
+ $parte = in_array($modelo,[1,5]) ? 'treinamento' : (in_array($modelo,[2,3]) ? 'avaliacao' : 'exame');
+ header('Location: ' . BASE_PATH . '/certificado-produto?curso=' . (int)$produtoCert['id'] . '&parte=' . $parte . (isset($_GET['aluno_id']) ? '&aluno_id=' . (int)$_GET['aluno_id'] : '')); exit;
+}
+?>
 <?php $pageTitle = 'Certificado — ActShare'; ?>
 <?php require __DIR__ . '/layout/header.php'; ?>
 

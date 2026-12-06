@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $mainGestorId = $context['id'];
 
     // 1. Busca contrato B2B do gestor
-    $stmt = $db->prepare('SELECT id, vagas_totais, vagas_usadas, created_at, com_prova FROM matriculas WHERE aluno_id = ? AND curso_id = ? AND vagas_totais > 0 LIMIT 1');
+    $stmt = $db->prepare('SELECT id, vagas_totais, vagas_usadas, created_at, com_prova, data_fim_acesso, combo_id, exames_selecionados FROM matriculas WHERE aluno_id = ? AND curso_id = ? AND vagas_totais > 0 LIMIT 1');
     $stmt->execute([$mainGestorId, $cursoId]);
     $contract = $stmt->fetch();
     
@@ -147,10 +147,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         // 8. Cria matrícula do aluno
         $dataFimAcesso = date('Y-m-d H:i:s', time() + ($prazoDias * 24 * 3600));
         $stmt = $db->prepare('
-            INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, com_prova)
-            VALUES (?, ?, ?, 1, NULL, ?)
+            INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, com_prova, combo_id, exames_selecionados)
+            VALUES (?, ?, ?, 1, NULL, ?, ?, ?)
         ');
-        $stmt->execute([$alunoId, $cursoId, $dataFimAcesso, (int)$contract['com_prova']]);
+        $stmt->execute([$alunoId, $cursoId, $contract['data_fim_acesso'] ?? $dataFimAcesso, (int)$contract['com_prova'], $contract['combo_id'] ?? null, $contract['exames_selecionados'] ?? null]);
         
         // 9. Incrementa vagas_usadas do gestor
         $stmt = $db->prepare('UPDATE matriculas SET vagas_usadas = vagas_usadas + 1 WHERE id = ?');
