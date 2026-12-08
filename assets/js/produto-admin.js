@@ -9,7 +9,6 @@ const fluxosProduto = {
 };
 function atualizarModeloProduto(prefix) {
   const modelo = document.getElementById(prefix + '-modelo').value;
-  document.getElementById(prefix + '-dados').hidden = modelo === '';
   document.getElementById(prefix + '-fluxo').textContent = fluxosProduto[modelo];
   document.querySelector(`[data-produto-config="${prefix}"]`).querySelectorAll('[data-modelos]').forEach(el => el.hidden = !el.dataset.modelos.split(',').includes(modelo));
   // Produto avulso (só Avaliação ou só Exame EXGL, sem treinamento) não tem carga horária.
@@ -25,7 +24,6 @@ async function preencherConfigProduto(prefix, curso = {}) {
   document.getElementById(prefix + '-tipo_exgl').value = config.tipo_exgl || 'QM';
   root.querySelectorAll('textarea').forEach(field => field.value = config[field.id.slice(prefix.length + 1)] || '');
   document.getElementById(prefix + '-descricao_avaliacao_modelo2').value = config.descricao_avaliacao || '';
-  document.getElementById(prefix + '-modelo').required = !curso.id;
   document.querySelector(`#${prefix}-modelo option[value="0"]`).hidden = !curso.id;
   atualizarModeloProduto(prefix);
   try {
