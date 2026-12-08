@@ -82,7 +82,7 @@
         <label class="text-xs text-gray-500">Descrição interna do novo quiz<textarea id="novo-quiz-descricao" class="w-full border rounded p-2" rows="2"></textarea></label>
       </div>
       <!-- Hierarquia de vinculação -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div id="cad-vinculo-aula" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Treinamento *</label>
           <select id="cad-curso" required onchange="carregarCadModulos();" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 bg-slate-50">
@@ -514,7 +514,7 @@
   }
   function selecionarQuizBiblioteca() {
     const selecionado = !!document.getElementById('cad-quiz').value;
-    document.getElementById('vinculo-aula-pergunta').hidden = selecionado;
+    document.getElementById('cad-vinculo-aula').style.display = selecionado ? 'none' : '';
     ['cad-curso','cad-modulo','cad-aula'].forEach(id => document.getElementById(id).required = !selecionado);
     carregarPerguntasModal();
   }
