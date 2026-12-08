@@ -104,9 +104,17 @@ const PC_TIPO_ICONE = { treinamento: '🎓', exame: '📝', pesquisa: '💬', ce
 const PC_TIPO_LABEL = { treinamento: 'Treinamento', exame: 'Avaliação/Exame', pesquisa: 'Pesquisa', certificado: 'Certificado' };
 const PC_TIPO_CAMPO = { treinamento: 'treinamento_curso_id', exame: 'exame_id', pesquisa: 'pesquisa_id', certificado: 'certificado_template_id' };
 
+function pcAvisarSemProduto(prefix) {
+  const aviso = document.getElementById(prefix + '-pc-aviso');
+  if (!aviso) return;
+  aviso.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  aviso.classList.add('animate-pulse');
+  setTimeout(() => aviso.classList.remove('animate-pulse'), 1500);
+}
+
 function pcAdicionarComponente(prefix, tipo) {
   const st = window._pcState[prefix];
-  if (!st) return;
+  if (!st) { pcAvisarSemProduto(prefix); return; }
   const nivelMax = st.itens.reduce((m, it) => Math.max(m, it.nivel_hierarquia), 1);
   st.itens.push({
     _cid: window._pcCidSeq++, _serverId: null, tipo,
@@ -118,7 +126,7 @@ function pcAdicionarComponente(prefix, tipo) {
 
 function pcNovoNivel(prefix) {
   const st = window._pcState[prefix];
-  if (!st) return;
+  if (!st) { pcAvisarSemProduto(prefix); return; }
   const nivelMax = st.itens.reduce((m, it) => Math.max(m, it.nivel_hierarquia), 0);
   // cria um nível vazio "fantasma" só pra existir uma faixa pra arrastar — some sozinho se nada for solto nele
   const niveis = document.getElementById(prefix + '-pc-niveis');
