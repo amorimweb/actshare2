@@ -122,11 +122,32 @@ function produtoRecalcular(PDO $db, array $curso, array $matricula): array {
 }
 function produtoVerificarAcesso(PDO $db, array $matricula): void {
     if (!empty($matricula['data_fim_acesso']) && strtotime($matricula['data_fim_acesso']) < time()) jsonError('O prazo de acesso a este produto terminou.', 403);
-    if (empty($matricula['combo_id'])) return;
-    $s = $db->prepare('SELECT nivel_hierarquia FROM combo_itens WHERE combo_id = ? AND curso_id = ?'); $s->execute([$matricula['combo_id'], $matricula['curso_id']]); $nivel = (int)$s->fetchColumn();
-    $s = $db->prepare('SELECT c.titulo FROM combo_itens ci JOIN cursos c ON c.id = ci.curso_id WHERE ci.combo_id = ? AND ci.nivel_hierarquia < ? AND NOT EXISTS(SELECT 1 FROM matriculas m WHERE m.aluno_id = ? AND m.curso_id = ci.curso_id AND m.concluido = 1)');
-    $s->execute([$matricula['combo_id'], $nivel, $matricula['aluno_id']]); $pendentes = $s->fetchAll();
-    if ($pendentes) jsonError('Conclua os produtos dos níveis anteriores: ' . implode(', ', array_column($pendentes, 'titulo')), 403);
+    // Curso Inativo: bloqueia mesmo para quem já está matriculado (diferente
+    // de "Indisponível na loja", que só some do catálogo mas segue acessível).
+    $cursoAcesso = produtoCurso($db, (int)$matricula['curso_id']);
+    if (empty($cursoAcesso['ativo'])) jsonError('Este produto está inativo e não pode mais ser utilizado.', 403);
+    if (!empty($matricula['combo_id'])) {
+        $s = $db->prepare('SELECT nivel_hierarquia FROM combo_itens WHERE combo_id = ? AND curso_id = ?'); $s->execute([$matricula['combo_id'], $matricula['curso_id']]); $nivel = (int)$s->fetchColumn();
+        $s = $db->prepare('SELECT c.titulo FROM combo_itens ci JOIN cursos c ON c.id = ci.curso_id WHERE ci.combo_id = ? AND ci.nivel_hierarquia < ? AND NOT EXISTS(SELECT 1 FROM matriculas m WHERE m.aluno_id = ? AND m.curso_id = ci.curso_id AND m.concluido = 1)');
+        $s->execute([$matricula['combo_id'], $nivel, $matricula['aluno_id']]); $pendentes = $s->fetchAll();
+        if ($pendentes) jsonError('Conclua os produtos dos níveis anteriores: ' . implode(', ', array_column($pendentes, 'titulo')), 403);
+        return;
+    }
+    // Construtor de Produto: o componente (Treinamento/Exame) cujo curso de
+    // origem é esta matrícula só libera quando os componentes de nível
+    // anterior do Produto estiverem concluídos.
+    require_once __DIR__ . '/produto_componentes.php';
+    $produtoId = produtoRaizDaMatricula($matricula);
+    if (!produtoTemComponentes($db, $produtoId)) return;
+    $todos = produtoComponentes($db, $produtoId);
+    foreach ($todos as $c) {
+        if (in_array($c['tipo'], ['treinamento', 'exame'], true) && (int)$c['resolved_curso_id'] === (int)$matricula['curso_id']) {
+            if (!produtoNivelLiberado($db, $produtoId, (int)$matricula['aluno_id'], (int)$c['nivel_hierarquia'], $todos)) {
+                jsonError('Conclua os componentes do nível anterior deste produto antes de acessar este.', 403);
+            }
+            break;
+        }
+    }
 }
 function produtoVerificarAula(PDO $db, int $matriculaId, int $aulaId, int $alunoId): array {
     $s = $db->prepare('SELECT m.* FROM matriculas m JOIN modulos mo ON mo.curso_id = m.curso_id JOIN aulas a ON a.modulo_id = mo.id WHERE m.id = ? AND m.aluno_id = ? AND a.id = ?');

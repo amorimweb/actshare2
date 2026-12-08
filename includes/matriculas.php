@@ -32,7 +32,7 @@ function cursosPrerequisitosPendentes(PDO $db, int $alunoId, int $cursoId): arra
  * quiz/responder.php e satisfacao.php.
  */
 function recalcularConclusaoMatricula(PDO $db, int $matriculaId): array {
-    $stmtMat = $db->prepare('SELECT curso_id, data_conclusao FROM matriculas WHERE id = ? LIMIT 1');
+    $stmtMat = $db->prepare('SELECT curso_id, aluno_id, produto_pai_id, data_conclusao FROM matriculas WHERE id = ? LIMIT 1');
     $stmtMat->execute([$matriculaId]);
     $mat = $stmtMat->fetch();
     if (!$mat) return ['percentual' => 0, 'concluido' => 0, 'aulas_completas' => false, 'pesquisa_ok' => false];
@@ -40,6 +40,11 @@ function recalcularConclusaoMatricula(PDO $db, int $matriculaId): array {
     $cursoId = (int)$mat['curso_id'];
     $curso = produtoCurso($db, $cursoId);
     if (!empty($curso['modelo_produto'])) return produtoRecalcular($db, $curso, ['id' => $matriculaId]);
+    require_once __DIR__ . '/produto_componentes.php';
+    $produtoId = produtoRaizDaMatricula($mat);
+    if (produtoTemComponentes($db, $produtoId)) {
+        return produtoComponentesRecalcular($db, $produtoId, (int)$mat['aluno_id']);
+    }
 
     $stmtAulas = $db->prepare('
         SELECT COUNT(*) AS total

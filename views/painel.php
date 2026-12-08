@@ -108,7 +108,7 @@
   </section>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/painel.js?v=4"></script>
+<script src="<?= BASE_PATH ?>/assets/js/painel.js?v=5"></script>
 <script>
   document.addEventListener('DOMContentLoaded', () => {
     const user = authGetUser();

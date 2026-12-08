@@ -9,7 +9,7 @@
       <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
     </div>
     <div>
-      <p class="text-xs text-slate-500 font-medium">Cursos</p>
+      <p class="text-xs text-slate-500 font-medium">Produtos</p>
       <p id="stat-cursos" class="text-2xl font-bold text-slate-800">—</p>
     </div>
   </div>
@@ -53,7 +53,7 @@
     <a href="<?= BASE_PATH ?>/admin/cursos"
        class="inline-flex items-center gap-2 bg-primary text-white text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-primary-dark transition-colors">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-      Novo Curso
+      Novo Produto
     </a>
     <a href="<?= BASE_PATH ?>/admin/categorias"
        class="inline-flex items-center gap-2 border border-slate-200 text-slate-700 text-sm font-medium px-4 py-2.5 rounded-lg hover:bg-slate-50 transition-colors">

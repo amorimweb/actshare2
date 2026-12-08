@@ -65,7 +65,7 @@
   </div>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=21"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=22"></script>
 <script>
   document.addEventListener('DOMContentLoaded', carregarInstrutoresAdmin);
 </script>

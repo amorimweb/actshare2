@@ -22,21 +22,27 @@
         </span>
         <button type="button" id="btn-curriculo-instrutor" onclick="abrirCurriculoInstrutor()" class="hidden w-5 h-5 shrink-0 inline-flex items-center justify-center rounded-full bg-gray-200 hover:bg-primary hover:text-white text-gray-600 text-xs font-bold leading-none" title="Ver currículo do instrutor">+</button>
       </div>
+
+      <!-- Vídeo explicativo e Diferencial ficam na mesma coluna da descrição,
+           preenchendo o espaço ao lado do card fixo em vez de empurrar tudo
+           pra baixo em largura cheia. -->
+      <div id="curso-video-bloco" class="hidden mt-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-4">Vídeo Explicativo</h2>
+        <div class="aspect-video rounded-xl overflow-hidden bg-black">
+          <iframe id="curso-video-frame" class="w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div id="curso-diferencial-bloco" class="hidden mt-6">
+        <h2 class="text-xl font-bold text-gray-800 mb-3">Diferencial do Treinamento</h2>
+        <p id="curso-diferencial-texto" class="text-gray-600 whitespace-pre-line"></p>
+      </div>
     </div>
 
     <!-- Card lateral -->
     <div class="bg-white border border-gray-200 rounded-xl p-6 h-fit sticky top-24">
       <img id="curso-thumb" src="" alt="" class="w-full rounded-lg mb-4 hidden">
       <div id="curso-preco" class="text-3xl font-bold text-primary mb-4"></div>
-      
-      <!-- Avaliação / Exame Exemplar Global (opcional, pode marcar mais de um) -->
-      <div id="opcoes-prova-container" class="hidden space-y-2 mb-6 border-t border-gray-150 pt-4">
-        <span class="block text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">
-          Avaliação / Exame Exemplar Global (opcional)
-          <a href="<?= BASE_PATH ?>/explicacao-exames" target="_blank" class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-gray-200 text-gray-500 hover:bg-primary hover:text-white transition-colors normal-case font-bold ml-0.5" title="O que é isso?">?</a>
-        </span>
-        <div id="exames-opcoes-list" class="space-y-2"></div>
-      </div>
 
       <button id="btn-matricular" onclick="matricular()"
         class="w-full bg-secondary text-white font-semibold py-3 rounded-lg hover:bg-green-600 transition-colors disabled:opacity-60">
@@ -50,20 +56,6 @@
       </button>
       <p id="matricula-msg" class="hidden text-center text-sm text-green-600 mt-2 font-medium"></p>
     </div>
-  </div>
-
-  <!-- Vídeo explicativo -->
-  <div id="curso-video-bloco" class="hidden mb-10">
-    <h2 class="text-xl font-bold text-gray-800 mb-4">Vídeo Explicativo</h2>
-    <div class="aspect-video rounded-xl overflow-hidden bg-black">
-      <iframe id="curso-video-frame" class="w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
-    </div>
-  </div>
-
-  <!-- Diferencial -->
-  <div id="curso-diferencial-bloco" class="hidden mb-10">
-    <h2 class="text-xl font-bold text-gray-800 mb-3">Diferencial do Treinamento</h2>
-    <p id="curso-diferencial-texto" class="text-gray-600 whitespace-pre-line"></p>
   </div>
 
   <!-- Módulos -->
@@ -128,6 +120,24 @@
     }
   }
 
+  // YouTube/Vimeo bloqueiam ser exibidos num <iframe> quando o link colado é
+  // o de assistir (watch/youtu.be) em vez do de embed — converte os formatos
+  // mais comuns automaticamente pra não depender do admin saber a diferença.
+  function urlEmbedVideo(url) {
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\./, '');
+      if (host === 'youtube.com' || host === 'm.youtube.com') {
+        if (u.pathname === '/watch' && u.searchParams.get('v')) return `https://www.youtube.com/embed/${u.searchParams.get('v')}`;
+        if (u.pathname.startsWith('/shorts/')) return `https://www.youtube.com/embed/${u.pathname.split('/')[2]}`;
+        if (u.pathname.startsWith('/embed/')) return url;
+      }
+      if (host === 'youtu.be') return `https://www.youtube.com/embed/${u.pathname.slice(1)}`;
+      if (host === 'vimeo.com') return `https://player.vimeo.com/video/${u.pathname.slice(1)}`;
+    } catch {}
+    return url;
+  }
+
   function renderCurso() {
     document.getElementById('curso-loading').classList.add('hidden');
     document.getElementById('curso-content').classList.remove('hidden');
@@ -150,7 +160,7 @@
       : 'Livre');
 
     if (visivel('vis_video') && cursoData.video_url_explicativo) {
-      document.getElementById('curso-video-frame').src = cursoData.video_url_explicativo;
+      document.getElementById('curso-video-frame').src = urlEmbedVideo(cursoData.video_url_explicativo);
       document.getElementById('curso-video-bloco').classList.remove('hidden');
     }
     if (visivel('vis_diferencial') && cursoData.diferencial) {
@@ -173,17 +183,10 @@
     if (cursoData.preco > 0) {
       document.getElementById('btn-matricular').classList.add('hidden');
       document.getElementById('btn-adicionar-carrinho').classList.remove('hidden');
-      renderExamesOpcoes();
-      const examesPreSelecionados = (new URLSearchParams(location.search).get('exames') || '').split(',').filter(Boolean);
-      examesPreSelecionados.forEach(tipo => {
-        const cb = document.querySelector(`.exame-checkbox[value="${tipo}"]`);
-        if (cb) cb.checked = true;
-      });
-      atualizarPrecoComExames();
     } else {
       document.getElementById('btn-matricular').classList.remove('hidden');
+      document.getElementById('btn-matricular').textContent = 'Matricule-se gratuitamente';
       document.getElementById('btn-adicionar-carrinho').classList.add('hidden');
-      document.getElementById('opcoes-prova-container').classList.add('hidden');
     }
 
     if (cursoData.thumb_url) {
@@ -231,39 +234,6 @@
     document.getElementById('modal-curriculo-instrutor').classList.remove('hidden');
   }
 
-  const EXAME_LABEL = { AVALIACAO: 'Avaliação', QM: 'Exame Exemplar Global QM', AU: 'Exame Exemplar Global AU', EM: 'Exame Exemplar Global EM', TL: 'Exame Exemplar Global TL' };
-
-  function renderExamesOpcoes() {
-    const container = document.getElementById('opcoes-prova-container');
-    const list = document.getElementById('exames-opcoes-list');
-    const exames = cursoData.exames || [];
-    if (!exames.length) {
-      container.classList.add('hidden');
-      return;
-    }
-    container.classList.remove('hidden');
-    list.innerHTML = exames.map(ex => `
-      <label class="flex items-center justify-between p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-gray-50 transition-all text-left">
-        <div class="flex items-center gap-3">
-          <input type="checkbox" value="${ex.tipo}" data-preco="${ex.preco}" onchange="atualizarPrecoComExames()" class="w-4 h-4 accent-primary exame-checkbox">
-          <span class="text-xs font-bold text-gray-800">${EXAME_LABEL[ex.tipo] || ex.tipo}</span>
-        </div>
-        <span class="text-xs text-gray-500">+ R$ ${parseFloat(ex.preco).toFixed(2).replace('.', ',')}</span>
-      </label>
-    `).join('');
-  }
-
-  function examesSelecionados() {
-    return [...document.querySelectorAll('.exame-checkbox:checked')].map(el => el.value);
-  }
-
-  function atualizarPrecoComExames() {
-    const basePreco = parseFloat(cursoData.preco);
-    let total = basePreco;
-    document.querySelectorAll('.exame-checkbox:checked').forEach(el => { total += parseFloat(el.dataset.preco); });
-    document.getElementById('curso-preco').textContent = 'R$ ' + total.toFixed(2).replace('.', ',');
-  }
-
   async function verificarMatricula() {
     const user = authGetUser();
     if (!user) return;
@@ -274,7 +244,6 @@
       if (jaMatriculado) {
         document.getElementById('btn-matricular').classList.add('hidden');
         document.getElementById('btn-adicionar-carrinho').classList.add('hidden');
-        document.getElementById('opcoes-prova-container').classList.add('hidden');
         document.getElementById('btn-acessar').classList.remove('hidden');
       }
     } catch {}
@@ -297,7 +266,7 @@
     } catch (ex) {
       alert(ex.message || 'Erro ao matricular.');
       btn.disabled = false;
-      btn.textContent = 'Matricular-se';
+      btn.textContent = cursoData.preco > 0 ? 'Matricular-se' : 'Matricule-se gratuitamente';
     }
   }
 
@@ -312,29 +281,24 @@
     } catch {
       cart = [];
     }
-    
-    const exames = examesSelecionados();
-    const comProva = exames.length > 0 ? 1 : 0;
-    const basePreco = parseFloat(cursoData.preco);
-    let precoFinal = basePreco;
-    document.querySelectorAll('.exame-checkbox:checked').forEach(el => { precoFinal += parseFloat(el.dataset.preco); });
-    const examesKey = exames.slice().sort().join(',');
 
-    const existingIndex = cart.findIndex(item => item.curso_id == cursoId && (item.exames_selecionados || '') === examesKey);
+    // Avaliação/Exame Exemplar Global não é mais escolhido aqui — o aluno
+    // habilita/desabilita cada exame direto no card do item, no carrinho.
+    const existingIndex = cart.findIndex(item => item.curso_id == cursoId && !(item.exames_selecionados || ''));
     if (existingIndex > -1) {
       cart[existingIndex].vagas = (cart[existingIndex].vagas || 0) + 1;
     } else {
       cart.push({
         curso_id: cursoId,
         titulo: cursoData.titulo,
-        preco: precoFinal,
+        preco: parseFloat(cursoData.preco),
         thumb_url: cursoData.thumb_url || '',
         vagas: 1,
-        com_prova: comProva,
-        exames_selecionados: examesKey
+        com_prova: 0,
+        exames_selecionados: ''
       });
     }
-    
+
     localStorage.setItem('act_carrinho', JSON.stringify(cart));
     if (typeof updateCartCountBadge === 'function') {
       updateCartCountBadge();

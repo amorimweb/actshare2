@@ -1,6 +1,30 @@
 <?php // Incluído nos formulários de criação e edição. $produtoPrefix identifica os campos. ?>
 <section class="border rounded-xl p-4 space-y-4" data-produto-config="<?= $produtoPrefix ?>">
   <h3 class="font-bold text-gray-800">Modelo e componentes do produto</h3>
+
+  <div class="border-2 border-primary/30 rounded-xl p-4 bg-primary/5 space-y-3">
+    <div class="flex items-center justify-between flex-wrap gap-2">
+      <h4 class="font-bold text-gray-800">🧩 Construtor de Produto</h4>
+      <div class="flex gap-2 flex-wrap text-xs">
+        <button type="button" onclick="pcAdicionarComponente('<?= $produtoPrefix ?>','treinamento')" class="bg-white border border-primary text-primary font-semibold px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white transition-colors">+ Treinamento</button>
+        <button type="button" onclick="pcAdicionarComponente('<?= $produtoPrefix ?>','exame')" class="bg-white border border-primary text-primary font-semibold px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white transition-colors">+ Avaliação/Exame</button>
+        <button type="button" onclick="pcAdicionarComponente('<?= $produtoPrefix ?>','pesquisa')" class="bg-white border border-primary text-primary font-semibold px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white transition-colors">+ Pesquisa</button>
+        <button type="button" onclick="pcAdicionarComponente('<?= $produtoPrefix ?>','certificado')" class="bg-white border border-primary text-primary font-semibold px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white transition-colors">+ Certificado</button>
+      </div>
+    </div>
+    <p class="text-xs text-gray-500">Arraste o <strong>⠿</strong> para reordenar ou mudar de nível. Componentes no <strong>mesmo nível</strong> podem ser feitos em qualquer ordem entre si; um nível só libera depois que todo o nível anterior for concluído. Pesquisa e Certificado sempre esperam o Treinamento/Exame "irmão" escolhido terminar, não importa o nível.</p>
+    <p id="<?= $produtoPrefix ?>-pc-aviso" class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 hidden"></p>
+    <div id="<?= $produtoPrefix ?>-pc-niveis" class="space-y-3"></div>
+    <button type="button" onclick="pcNovoNivel('<?= $produtoPrefix ?>')" class="text-xs text-primary font-semibold hover:underline">+ Novo nível</button>
+    <div class="flex items-center justify-between border-t border-primary/20 pt-3">
+      <button type="button" onclick="pcSalvarComponentes('<?= $produtoPrefix ?>')" class="bg-primary text-white text-xs font-bold px-4 py-2 rounded-lg hover:bg-blue-900">Salvar Componentes</button>
+      <span id="<?= $produtoPrefix ?>-pc-status" class="text-xs text-emerald-700"></span>
+    </div>
+  </div>
+
+  <details class="border rounded-xl p-3">
+  <summary class="cursor-pointer text-sm font-semibold text-gray-500">Modelo antigo (compatibilidade — produtos já cadastrados antes do construtor)</summary>
+  <div class="pt-3 space-y-4">
   <p class="text-sm text-gray-500">Escolha o modelo. Depois selecione as pesquisas e os certificados que já cadastrou nas bibliotecas.</p>
   <label class="block text-sm font-semibold">Tipo de produto
     <select id="<?= $produtoPrefix ?>-modelo" class="w-full border rounded-lg p-2 mt-1" onchange="atualizarModeloProduto('<?= $produtoPrefix ?>')">
@@ -42,4 +66,6 @@
     (<a href="<?= BASE_PATH ?>/admin/perguntas?novo=1" target="_blank" class="text-primary font-semibold">+ Nova</a>)
   </p>
   <p id="<?= $produtoPrefix ?>-config-erro" role="alert" class="text-red-600 text-sm"></p>
+  </div>
+  </details>
 </section>

@@ -1,8 +1,8 @@
-<?php $pageTitle = 'Editar Curso — ActShare'; ?>
+<?php $pageTitle = 'Editar Produto — ActShare'; ?>
 <?php require __DIR__ . '/../layout/admin-header.php'; ?>
 
 <div class="mb-6">
-  <a href="<?= BASE_PATH ?>/admin/cursos" class="text-sm text-primary hover:underline">← Voltar aos cursos</a>
+  <a href="<?= BASE_PATH ?>/admin/cursos" class="text-sm text-primary hover:underline">← Voltar aos produtos</a>
 </div>
 
 <div id="curso-admin-loading" class="text-gray-400 py-12 text-center">Carregando...</div>
@@ -232,7 +232,7 @@
 <!-- Modal Editar Informações do Curso -->
 <div id="modal-editar-curso" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
   <div class="bg-white rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-    <h2 class="text-lg font-bold text-gray-800 mb-5">Editar Informações do Curso</h2>
+    <h2 class="text-lg font-bold text-gray-800 mb-5">Editar Informações do Produto</h2>
     <form id="form-editar-curso" class="space-y-4">
       <div id="ec-dados" class="space-y-4">
 
@@ -306,21 +306,15 @@
       </div>
 
       <div class="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-100 p-3 rounded-lg">
-        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
+        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750" title="Desmarcado: o curso para de funcionar completamente, inclusive para quem já está matriculado.">
           <input type="checkbox" id="ec-ativo" class="rounded accent-primary"> Ativo
         </label>
-        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750">
+        <label class="flex items-center gap-2 text-xs font-semibold text-gray-750" title="Desmarcado (&quot;Fechado&quot;): some do catálogo da loja, mas continua disponível para uso. Use + Pedido Manual (B2B) para matricular um cliente manualmente mesmo assim.">
           <input type="checkbox" id="ec-publico" class="rounded accent-primary"> Disponível na Loja
         </label>
         <label class="flex items-center gap-2 text-xs font-semibold text-gray-750" title="Mostra um botão (+) ao lado do nome do instrutor na página do curso, que abre o currículo dele.">
           <input type="checkbox" id="ec-exibir-instrutor" class="rounded accent-primary"> Exibir Instrutor
         </label>
-      </div>
-
-      <div>
-        <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Pré-requisitos (cursos que precisam ser concluídos antes deste)</label>
-        <select id="ec-prerequisitos" multiple size="4" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary"></select>
-        <p class="text-[10px] text-slate-400 mt-0.5">Ctrl/Cmd + clique para selecionar mais de um.</p>
       </div>
 
       <div class="border-t border-slate-100 pt-4">
@@ -384,7 +378,7 @@
 </div>
 
 <script src="<?= BASE_PATH ?>/assets/js/produto-admin.js?v=3"></script>
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=21"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=22"></script>
 <script>
   const cursoAdminId = <?= (int)($_GET['id'] ?? 0) ?>;
   document.addEventListener('DOMContentLoaded', () => carregarCursoAdmin(cursoAdminId));

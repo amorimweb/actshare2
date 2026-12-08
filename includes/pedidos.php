@@ -89,10 +89,17 @@ function liberarMatriculasDoPedido(PDO $db, int $pedidoId, string $situacaoAlvo 
             }
         }
 
+        require_once __DIR__ . '/produto_componentes.php';
         foreach ($itensExpandidos as $item) {
             $cursoId = (int)$item['curso_id'];
             $produto = produtoCurso($db, $cursoId);
             if (!empty($produto['modelo_produto'])) { $tipos = produtoTiposExame($produto); $item['exames_selecionados'] = implode(',', $tipos); $item['com_prova'] = $tipos ? 1 : 0; }
+            elseif (produtoTemComponentes($db, $cursoId)) {
+                // Construtor de Produto: exames cujo componente aponta pro
+                // próprio produto já entram liberados na matrícula raiz.
+                $tiposProprios = produtoComponentesExamesProprios($db, $cursoId);
+                if ($tiposProprios) { $item['exames_selecionados'] = implode(',', $tiposProprios); $item['com_prova'] = 1; }
+            }
             $vagas   = (int)$item['vagas'];
 
             if (!empty($item['prazo_dias_override'])) {
@@ -127,6 +134,10 @@ function liberarMatriculasDoPedido(PDO $db, int $pedidoId, string $situacaoAlvo 
                     VALUES (?, ?, ?, ?, 0)
                 ');
                 $stmtR->execute([$pedido['usuario_id'], $codigoRef, (int)$config['cupom_indicacao_percentual'], $validadeCupom]);
+
+                if (produtoTemComponentes($db, $cursoId)) {
+                    produtoComponentesLiberarAcessosSecundarios($db, $pedido['usuario_id'], $cursoId, $dataFimAcesso, 1);
+                }
             } else {
                 $stmtM = $db->prepare('
                     INSERT INTO matriculas (aluno_id, curso_id, data_fim_acesso, vagas_usadas, vagas_totais, participante, com_prova, exames_selecionados, combo_id)
@@ -137,6 +148,10 @@ function liberarMatriculasDoPedido(PDO $db, int $pedidoId, string $situacaoAlvo 
 
                 $db->prepare('UPDATE usuarios SET role = "gestor" WHERE id = ? AND role = "aluno"')
                    ->execute([$pedido['usuario_id']]);
+
+                if (produtoTemComponentes($db, $cursoId)) {
+                    produtoComponentesLiberarAcessosSecundarios($db, $pedido['usuario_id'], $cursoId, $dataFimAcesso, $vagas);
+                }
             }
         }
 

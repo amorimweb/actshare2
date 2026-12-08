@@ -186,12 +186,13 @@ function renderizarPainel() {
 
     // Ação do botão conforme aba (Padrão de Cores ActShare)
     let btnText = 'CONTINUAR';
-    let btnUrl = `${_B()}/painel/${m.modelo_produto ? 'produto' : 'curso'}/${m.curso_id}`;
+    const ehProdutoNovo = m.modelo_produto || m.tem_componentes;
+    let btnUrl = `${_B()}/painel/${ehProdutoNovo ? 'produto' : 'curso'}/${m.curso_id}`;
     let btnColorClass = "bg-secondary hover:bg-emerald-600";
-    
+
     if (window._abaAtiva === 'certificados') {
       btnText = 'VER CERTIFICADO';
-      btnUrl = m.modelo_produto ? `${_B()}/painel/produto/${m.curso_id}` : `${_B()}/certificado?curso=${m.curso_id}`;
+      btnUrl = ehProdutoNovo ? `${_B()}/painel/produto/${m.curso_id}` : `${_B()}/certificado?curso=${m.curso_id}`;
       btnColorClass = "bg-green-600 hover:bg-green-700";
     }
 
@@ -257,7 +258,7 @@ function renderizarPainel() {
           <a href="${btnUrl}" class="w-full block text-center ${btnColorClass} text-white font-bold text-xs uppercase tracking-wider py-2.5 px-4 rounded-lg transition-all hover:shadow-md">
             ${btnText}
           </a>
-          ${!m.modelo_produto && parseInt(m.com_prova) === 1 && window._abaAtiva !== 'certificados'
+          ${!ehProdutoNovo && parseInt(m.com_prova) === 1 && window._abaAtiva !== 'certificados'
             ? `<a href="${_B()}/painel/exame/${m.curso_id}" class="w-full block text-center bg-primary hover:bg-blue-900 text-white font-bold text-xs uppercase tracking-wider py-2.5 px-4 rounded-lg transition-all hover:shadow-md">Exame</a>`
             : ''
           }

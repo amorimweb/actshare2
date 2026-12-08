@@ -1162,17 +1162,6 @@ async function editarCursoInfo() {
     });
   }
 
-  // Pré-requisitos: lista todos os outros cursos pra escolher
-  const preSelect = document.getElementById('ec-prerequisitos');
-  if (preSelect) {
-    const todosCursos = await apiFetch(_B() + '/api/cursos');
-    const prereqIds = (_cursoAdminData.prerequisitos || []).map(p => p.id);
-    preSelect.innerHTML = todosCursos
-      .filter(c => c.id !== _cursoAdminData.id)
-      .map(c => `<option value="${c.id}" ${prereqIds.includes(c.id) ? 'selected' : ''}>${esc(c.titulo)}</option>`)
-      .join('');
-  }
-
   document.getElementById('ec-titulo').value            = _cursoAdminData.titulo || '';
   document.getElementById('ec-codigo').value            = _cursoAdminData.codigo || '';
   document.getElementById('ec-nome-certificado').value  = _cursoAdminData.nome_certificado || '';
@@ -1256,8 +1245,6 @@ document.addEventListener('DOMContentLoaded', () => {
         vis_conteudo:         document.getElementById('ec-vis-conteudo').checked ? 1 : 0,
         vis_publico_alvo:     document.getElementById('ec-vis-publico-alvo').checked ? 1 : 0,
         vis_condicoes:        document.getElementById('ec-vis-condicoes').checked ? 1 : 0,
-
-        prerequisitos: Array.from(document.getElementById('ec-prerequisitos').selectedOptions).map(o => parseInt(o.value)),
       };
 
       try {

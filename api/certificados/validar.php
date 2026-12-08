@@ -62,6 +62,36 @@ if ($treino) {
  jsonOk(['tipo'=>'treinamento', 'cliente_nome'=>$treino['aluno_nome'], 'documento'=>$treino['documento'] ?: '—', 'curso_nome'=>$treino['nome_certificado'] ?: $treino['curso_nome'], 'carga_horaria'=>(int)$treino['carga_horaria_horas'], 'data_conclusao'=>$treino['data_conclusao'], 'tipo_texto'=>'participacao', 'codigo_autenticidade'=>$codigo, 'valido'=>true]);
 }
 
+// 0.5 Certificado de um componente do Construtor de Produto, padrão
+// [CÓDIGO_CURSO]-C[componente_id]-[matricula_id].
+if (preg_match('/^(.+)-C(\d+)-(\d+)$/', $codigo, $m)) {
+    require_once __DIR__ . '/../../includes/produto_componentes.php';
+    $stmtCp = $db->prepare("
+        SELECT mt.id matricula_id, mt.aluno_id, mt.curso_id, u.nome aluno_nome, u.documento aluno_documento,
+               c.titulo curso_nome, c.carga_horaria_horas, c.nome_certificado, c.codigo
+        FROM matriculas mt JOIN usuarios u ON u.id = mt.aluno_id JOIN cursos c ON c.id = mt.curso_id
+        WHERE mt.id = ? AND c.codigo = ? LIMIT 1
+    ");
+    $stmtCp->execute([(int)$m[3], $m[1]]);
+    $matCp = $stmtCp->fetch();
+    if ($matCp) {
+        $cert = produtoComponenteCertificadoInfo($db, (int)$matCp['curso_id'], (int)$matCp['aluno_id'], (int)$m[2]);
+        if ($cert && $cert['concluido']) {
+            jsonOk([
+                'tipo'                 => 'produto_componente',
+                'cliente_nome'         => $matCp['aluno_nome'],
+                'documento'            => $matCp['aluno_documento'] ?: '—',
+                'curso_nome'           => ($matCp['nome_certificado'] ?: $matCp['curso_nome']) . ' — ' . ($cert['certificado_nome'] ?: 'Certificado'),
+                'carga_horaria'        => (int)$matCp['carga_horaria_horas'],
+                'data_conclusao'       => date('Y-m-d H:i:s'),
+                'tipo_texto'           => 'participacao',
+                'codigo_autenticidade' => $codigo,
+                'valido'               => true,
+            ]);
+        }
+    }
+}
+
 // 1. Tenta decodificar o código no padrão [CÓDIGO_CURSO]-[SEQ]
 $partes = explode('-', $codigo);
 if (count($partes) >= 2) {

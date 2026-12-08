@@ -42,6 +42,8 @@ $routes = [
     ['DELETE', 'cursos/:id',           __DIR__ . '/cursos/item.php'],
     ['GET',    'admin/cursos/:id/exames', __DIR__ . '/admin/cursos_exames.php'],
     ['PUT',    'admin/cursos/:id/exames', __DIR__ . '/admin/cursos_exames.php'],
+    ['GET',    'admin/cursos/:id/componentes', __DIR__ . '/admin/produto_componentes.php'],
+    ['PUT',    'admin/cursos/:id/componentes', __DIR__ . '/admin/produto_componentes.php'],
     ['GET',    'admin/exame-perguntas',      __DIR__ . '/admin/exame_perguntas.php'],
     ['POST',   'admin/exame-perguntas',      __DIR__ . '/admin/exame_perguntas.php'],
     ['PUT', 'admin/exame-perguntas/:id', __DIR__ . '/admin/exame_perguntas_item.php'],

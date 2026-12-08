@@ -23,7 +23,7 @@
 <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap gap-3 items-center mb-6">
   <select id="sat-filtro-pesquisa" onchange="carregarRelatorioSatisfacao()" class="border border-slate-200 rounded-lg text-xs px-3 py-2 bg-white font-semibold"></select>
   <select id="sat-filtro-curso" onchange="carregarRelatorioSatisfacao()" class="border border-slate-200 rounded-lg text-xs px-3 py-2 bg-white">
-    <option value="">Todos os Cursos</option>
+    <option value="">Todos os Produtos</option>
   </select>
   <select id="sat-filtro-cliente" onchange="carregarRelatorioSatisfacao()" class="border border-slate-200 rounded-lg text-xs px-3 py-2 bg-white">
     <option value="">Todos os Clientes</option>

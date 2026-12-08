@@ -46,7 +46,7 @@
   <div id="texto-exames-msg" class="hidden mt-3 text-xs rounded-lg px-3 py-2"></div>
 </div>
 
-<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=21"></script>
+<script src="<?= BASE_PATH ?>/assets/js/admin.js?v=22"></script>
 <script>
   document.addEventListener('DOMContentLoaded', carregarTextoExplicacaoExames);
   document.addEventListener('DOMContentLoaded', carregarExamesAvulsos);

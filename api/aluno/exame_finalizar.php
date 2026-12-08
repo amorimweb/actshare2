@@ -14,7 +14,7 @@ $respostas = $body['respostas'] ?? []; // { pergunta_id: opcao_id }
 
 $stmt = $db->prepare('
     SELECT et.*, ec.tipo AS exame_tipo, ec.nota_corte_tipo, ec.nota_corte_valor, ec.tempo_limite_minutos, ec.prazo_refazer_dias,
-           m.aluno_id, m.curso_id, m.id AS matricula_id, c.codigo AS curso_codigo
+           m.aluno_id, m.curso_id, m.produto_pai_id, m.id AS matricula_id, c.codigo AS curso_codigo
     FROM exame_tentativas et
     JOIN exames_curso ec ON ec.id = et.exame_curso_id
     JOIN matriculas m ON m.id = et.matricula_id
@@ -126,5 +126,14 @@ try {
 
 $s = $db->prepare('SELECT * FROM exame_tentativas WHERE id = ?'); $s->execute([$tentativaId]);
 $final = $s->fetch() + ['exame_tipo' => $tentativa['exame_tipo']];
-if (!empty($curso['modelo_produto'])) produtoRecalcular($db, $curso, ['id' => $tentativa['matricula_id']]);
+if (!empty($curso['modelo_produto'])) {
+    produtoRecalcular($db, $curso, ['id' => $tentativa['matricula_id']]);
+    jsonOk(produtoResultadoTentativa($db, $final, $curso));
+}
+require_once __DIR__ . '/../../includes/produto_componentes.php';
+$produtoId = produtoRaizDaMatricula(['curso_id' => $tentativa['curso_id'], 'produto_pai_id' => $tentativa['produto_pai_id']]);
+if (produtoTemComponentes($db, $produtoId)) {
+    produtoComponentesRecalcular($db, $produtoId, (int)$tentativa['aluno_id']);
+    jsonOk(produtoComponenteResultadoTentativa($db, $final, $produtoId, (int)$tentativa['aluno_id']));
+}
 jsonOk(produtoResultadoTentativa($db, $final, $curso));

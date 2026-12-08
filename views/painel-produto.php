@@ -12,6 +12,7 @@ async function carregarProduto() {
   try {
     const data = await apiFetch(BASE + '/api/aluno/produto/' + produtoId);
     if (data.legado) { location.href = BASE + '/painel/curso/' + produtoId; return; }
+    if (data.novo) { renderizarComponentes(data); return; }
     const s = data.status;
     document.getElementById('produto-titulo').textContent = data.curso.titulo;
     document.getElementById('produto-explicacao').textContent = s.modelo === 5 ? 'Treinamento e exame são independentes. Você pode começar por qualquer um deles.' : 'Siga as etapas abaixo para concluir seu produto.';
@@ -45,6 +46,58 @@ async function abrirPesquisaTreinamento() {
   document.getElementById('produto-pesquisa-form').onsubmit = async event => {
     event.preventDefault();
     try { await apiPost(BASE + '/api/aluno/satisfacao/responder', {matricula_id:data.matricula.id, respostas:Object.fromEntries(new FormData(event.target))}); await carregarProduto(); }
+    catch (e) { document.getElementById('produto-pesquisa-erro').textContent = e.message; }
+  };
+}
+const PP_ICONE = {treinamento:'🎓', exame:'📝', pesquisa:'💬', certificado:'🏆'};
+function ppLabel(c) {
+  if (c.tipo === 'treinamento') return c.treinamento_titulo || 'Treinamento';
+  if (c.tipo === 'exame') return c.exame_nome || (c.exame_tipo === 'AVALIACAO' ? 'Avaliação' : 'Exame Exemplar Global ' + c.exame_tipo);
+  if (c.tipo === 'pesquisa') return c.pesquisa_nome || 'Pesquisa de satisfação';
+  return c.certificado_nome || 'Certificado';
+}
+function renderizarComponentes(data) {
+  document.getElementById('produto-titulo').textContent = data.curso.titulo;
+  document.getElementById('produto-explicacao').textContent = 'Siga as etapas abaixo para concluir seu produto.';
+  const niveis = {};
+  data.status.componentes.forEach(c => { (niveis[c.nivel_hierarquia] = niveis[c.nivel_hierarquia] || []).push(c); });
+  let html = '';
+  Object.keys(niveis).sort((a, b) => a - b).forEach(nivel => {
+    html += `<section class="bg-white border rounded-xl p-5"><h2 class="font-bold mb-3 text-sm uppercase text-gray-400">Nível ${nivel}</h2>`;
+    niveis[nivel].forEach(c => { html += ppComponenteHtml(c); });
+    html += '</section>';
+  });
+  document.getElementById('produto-componentes').innerHTML = html + '<div id="produto-pesquisa"></div>';
+}
+function ppComponenteHtml(c) {
+  const titulo = escaparProduto(PP_ICONE[c.tipo] + ' ' + ppLabel(c));
+  let acao;
+  if (c.tipo === 'treinamento') {
+    acao = c.concluido ? '<span class="text-sm text-emerald-700">Concluído</span>'
+      : c.pode_iniciar ? `<a class="text-primary font-semibold" href="${BASE}/painel/curso/${c.resolved_curso_id}">Abrir treinamento</a>`
+      : '<span class="text-gray-400 text-sm">Bloqueado — conclua o nível anterior.</span>';
+  } else if (c.tipo === 'exame') {
+    acao = c.concluido ? '<span class="text-sm text-emerald-700">Concluído</span>'
+      : c.pode_iniciar ? `<a class="text-primary font-semibold" href="${BASE}/painel/exame/${produtoId}?exame_id=${c.exame_id}">Abrir ${titulo}</a>`
+      : '<span class="text-gray-400 text-sm">Bloqueado — conclua o nível anterior.</span>';
+  } else if (c.tipo === 'pesquisa') {
+    acao = c.concluido ? '<span class="text-sm text-emerald-700">Respondida</span>'
+      : !c.pode_iniciar ? '<span class="text-gray-400 text-sm">Aguardando o componente anterior.</span>'
+      : (c.depende_tipo === 'treinamento' && c.depende_matricula_id) ? `<button class="text-primary font-semibold" onclick="abrirPesquisaComponente(${c.depende_matricula_id})">Responder pesquisa</button>`
+      : '<span class="text-gray-400 text-sm">Responda ao ver o resultado da avaliação/exame.</span>';
+  } else {
+    acao = c.concluido ? `<a class="text-emerald-700 font-semibold" target="_blank" href="${BASE}/certificado-produto?curso=${produtoId}&componente_id=${c.id}">Baixar certificado</a>`
+      : '<span class="text-gray-400 text-sm">Indisponível por enquanto.</span>';
+  }
+  return `<div class="border-b last:border-0 py-3"><p class="font-semibold">${titulo}</p><div class="mt-1">${acao}</div></div>`;
+}
+async function abrirPesquisaComponente(matriculaId) {
+  const pesquisa = await apiFetch(BASE + '/api/aluno/satisfacao/status/' + matriculaId);
+  if (pesquisa.respondida) { await carregarProduto(); return; }
+  document.getElementById('produto-pesquisa').innerHTML = `<form id="produto-pesquisa-form" class="bg-white border rounded-xl p-5"><h2 class="font-bold mb-4">Pesquisa</h2><p class="text-sm mb-4">1 = Muito insatisfeito · 5 = Muito satisfeito</p>${pesquisa.perguntas.map(p => `<label class="block mb-4"><span>${escaparProduto(p.texto)}</span><select required name="${p.id}" class="border rounded ml-3"><option value="">Escolha uma nota</option>${[1,2,3,4,5].map(n => `<option>${n}</option>`).join('')}</select></label>`).join('')}<button class="bg-primary text-white px-4 py-2 rounded">Enviar pesquisa</button><p id="produto-pesquisa-erro" role="alert"></p></form>`;
+  document.getElementById('produto-pesquisa-form').onsubmit = async event => {
+    event.preventDefault();
+    try { await apiPost(BASE + '/api/aluno/satisfacao/responder', {matricula_id: matriculaId, respostas: Object.fromEntries(new FormData(event.target))}); await carregarProduto(); }
     catch (e) { document.getElementById('produto-pesquisa-erro').textContent = e.message; }
   };
 }

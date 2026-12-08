@@ -24,6 +24,12 @@ if (!$matricula) jsonError('Você não está matriculado neste treinamento.', 40
 $curso = produtoCurso($db, (int)$matricula['curso_id']);
 produtoVerificarAcesso($db, $matricula);
 if ((int)($curso['modelo_produto'] ?? 0) === 2 && !produtoTreinamentoStatus($db, $curso, (int)$matricula['id'])['concluido']) jsonError('Conclua o treinamento, os quizzes e a pesquisa antes da avaliação.', 403);
+if (empty($curso['modelo_produto'])) {
+    require_once __DIR__ . '/../../includes/produto_componentes.php';
+    $produtoId = produtoRaizDaMatricula($matricula);
+    $podeIniciar = produtoComponenteExamePodeIniciar($db, $produtoId, (int)$user['id'], $exameCursoId);
+    if ($podeIniciar === false) jsonError('Conclua os componentes do nível anterior deste produto antes de fazer esta avaliação.', 403);
+}
 $selecionados = !empty($curso['modelo_produto']) ? produtoTiposExame($curso) : array_filter(explode(',', $matricula['exames_selecionados'] ?? ''));
 if (!in_array($exame['tipo'], $selecionados)) {
     jsonError('Você não optou por este exame na compra do treinamento.', 403);
@@ -40,7 +46,10 @@ $tentativaExistente = $stmt->fetch();
 
 if ($tentativaExistente && $tentativaExistente['finalizado_em']) {
     if ($tentativaExistente['resultado'] === 'aprovado' || $exame['tipo'] === 'AVALIACAO') {
-        jsonOk(['resultado_final' => produtoResultadoTentativa($db, $tentativaExistente + ['exame_tipo' => $exame['tipo']], $curso)]);
+        $resultadoFinal = (empty($curso['modelo_produto']) && produtoTemComponentes($db, $produtoId ?? produtoRaizDaMatricula($matricula)))
+            ? produtoComponenteResultadoTentativa($db, $tentativaExistente + ['exame_tipo' => $exame['tipo']], $produtoId ?? produtoRaizDaMatricula($matricula), (int)$user['id'])
+            : produtoResultadoTentativa($db, $tentativaExistente + ['exame_tipo' => $exame['tipo']], $curso);
+        jsonOk(['resultado_final' => $resultadoFinal]);
     }
 
     $stmtCount = $db->prepare("SELECT COUNT(*) FROM exame_tentativas WHERE matricula_id = ? AND exame_curso_id = ? AND finalizado_em IS NOT NULL");
